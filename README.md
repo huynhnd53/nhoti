@@ -1,0 +1,43 @@
+# Nhờ Tí – bản demo bấm thử
+
+Web app tĩnh để test UX trên iPhone. Không cần máy chủ, không cần cài gì. Dữ liệu cố định, phía bên kia (người làm / người nhờ) được giả lập tự trả lời sau vài giây.
+
+## Đưa lên GitHub Pages
+
+1. Tạo repo mới trên GitHub, ví dụ `nhoti-demo` (Public).
+2. Tải toàn bộ file trong thư mục này lên gốc repo (kéo thả trên trang GitHub: **Add file → Upload files**).
+3. Vào **Settings → Pages** → *Source*: `Deploy from a branch` → Branch `main`, thư mục `/ (root)` → **Save**.
+4. Khoảng 1 phút sau có link dạng `https://<tên-tài-khoản>.github.io/nhoti-demo/`.
+
+## Thêm vào màn hình chính iPhone
+
+Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**. Mở từ biểu tượng sẽ chạy toàn màn hình như app.
+
+## Cấu trúc
+
+| File | Nội dung |
+|---|---|
+| `index.html` | Khung trang, khai báo để chạy toàn màn hình trên iPhone |
+| `app.css` | Toàn bộ giao diện (màu, chữ, nút, thẻ, thanh dưới kiểu kính) |
+| `app.js` | Các màn hình, luồng và giả lập phía bên kia |
+| `data.js` | **Dữ liệu mẫu**: danh mục dịch vụ, người làm, người nhờ, việc quanh đây. Sửa ở đây để đổi nội dung |
+| `manifest.webmanifest`, `icons/` | Tên app và biểu tượng khi thêm vào màn hình chính |
+
+## Kịch bản để test
+
+- **Đăng nhập**: Google một chạm, hoặc email + mật khẩu → mã OTP (nhập 6 số bất kỳ) → đặt tên. Có cả Quên mật khẩu 3 bước.
+- **Bạn đi nhờ**: Khám phá → gõ "khiêng tủ" → chọn người → hồ sơ → Nhờ ngay → người làm nhận, gửi thẻ chốt đơn → Đồng ý chốt → người làm báo xong → Xem thanh toán (QR) → gửi bill → người làm xác nhận → đánh giá.
+- **Bị từ chối**: nhờ **Thu Hà** (luôn từ chối) để xem trạng thái bị từ chối.
+- **Không có ai**: tìm "làm nail" để xem màn kết quả rỗng.
+- **Gõ câu khó hiểu**: gõ "abc" để xem màn hỏi lại.
+- **Bạn đi làm**: Hoạt động → lời nhờ của Chị Mai → Nhận việc → gửi thẻ chốt đơn → người nhờ đồng ý → Báo xong (lần đầu sẽ hỏi tài khoản nhận tiền) → người nhờ gửi bill → Đã nhận tiền.
+- **Nhận việc người khác đăng**: Khám phá → thẻ có viền đen (việc đang cần người) → Để tôi → người nhờ chọn bạn.
+- **Đăng việc**: nút + → chọn loại việc, giá → Đăng → 2 người bấm Để tôi → Chọn.
+- **Hủy**: trong trò chuyện, hủy trước khi chốt (không cần lý do) và sau khi chốt (chọn lý do, cảnh báo tạm khóa).
+- **Cá nhân**: bật/tắt Nhận việc, sửa dịch vụ nhiều đơn vị giá, tài khoản nhận tiền, đặt lại dữ liệu demo.
+
+## Ghi chú
+
+- Trạng thái lưu trong trình duyệt của từng máy (localStorage). App mở từ màn hình chính có bộ nhớ riêng, tách với Safari.
+- Muốn làm lại từ đầu: Cá nhân → **Đặt lại dữ liệu demo** (bấm 2 lần).
+- Chưa làm trong demo: gửi ảnh, xác minh CCCD, gói trả phí, báo cáo/chặn, lịch sử tìm kiếm, bản đồ.

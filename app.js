@@ -1,0 +1,959 @@
+/* Nhờ Tí – bản demo bấm thử. Dữ liệu cố định trong data.js, trạng thái lưu trong máy (localStorage). */
+(function () {
+  'use strict';
+  const D = window.NHOTI_DATA;
+  const CAT = Object.fromEntries(D.catalog.map(c => [c.id, c]));
+  const PEOPLE = D.people;
+  const KEY = 'nhoti-demo-v1';
+  const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
+  const AREA = 'Dịch Vọng Hậu';
+  const view = document.getElementById('view');
+  const layer = document.getElementById('layer');
+
+  /* ---------- tiện ích ---------- */
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const vnd = n => Math.round(n).toLocaleString('vi-VN') + 'đ';
+  const k = n => n >= 1000000 ? (n / 1000000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + 'tr' : Math.round(n / 1000) + 'k';
+  const norm = s => (' ' + String(s || '') + ' ').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  const hhmm = (t) => { const d = t ? new Date(t) : new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const km = d => d === 0 ? 'online' : d.toLocaleString('vi-VN') + ' km';
+  const star = n => n.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const upperNoMark = s => norm(s).trim().toUpperCase();
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const cleanQ = q => String(q || '').trim().replace(/^(mình |tôi |em |anh |chị )?(đang |muốn )?(cần|tìm|nhờ|thuê|kiếm)( người| ai| bạn| thợ)?( để| giúp| đến| tới)?\s+/i, '').trim() || String(q || '').trim();
+  const lastWord = s => String(s || '?').trim().split(/\s+/).pop();
+
+  /* ---------- biểu tượng ---------- */
+  const PATHS = {
+    back: '<path d="M15 5l-7 7 7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><path d="M12 7.5V12l3 2"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-2 5-4 1 2-5z"/>',
+    clip: '<rect x="5" y="5.5" width="14" height="15.5" rx="3.6"/><path d="M9.2 3.8h5.6v3.4H9.2z"/><path d="M8.8 13.6l2.3 2.3 4.2-4.5"/>',
+    person: '<circle cx="12" cy="8" r="3.9"/><path d="M4.8 19.6c1.4-3.6 4-5.4 7.2-5.4s5.8 1.8 7.2 5.4z"/>',
+    bag: '<rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M3.5 12.5h17"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    note: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/>', bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
+    warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.3"/>', chevR: '<path d="M9 6l6 6-6 6"/>', chevD: '<path d="M6 9l6 6 6-6"/>', chevU: '<path d="M6 15l6-6 6 6"/>',
+    share: '<path d="M12 4v11M7 9l5-5 5 5"/><path d="M5 14v5h14v-5"/>', eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', card: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
+    logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h10"/>', refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20 16l-5-5-8 8.5"/>',
+    shield: '<path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>', crown: '<path d="M4 18h16M5 15l-1-9 5 4 3-6 3 6 5-4-1 9z"/>',
+    cash: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/>', chat: '<path d="M5 18.5l-1.5 3 4-1.5A9 9 0 1 0 3 12c0 2.4.8 4.6 2 6.5z"/>',
+    more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+    trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/>', gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7s-1.5-4-4-4-2.5 4 4 4zm0 0s1.5-4 4-4 2.5 4-4 4z"/>'
+  };
+  function ic(n, size, o) {
+    o = o || {};
+    return `<svg width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="${o.fill || 'none'}" stroke="${o.stroke || 'currentColor'}" stroke-width="${o.sw || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${o.style ? ` style="${o.style}"` : ''}>${PATHS[n]}</svg>`;
+  }
+  const starIc = (size, fill) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill || '#121212'}" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.9z"/></svg>`;
+  const vbadge = (size) => `<svg class="vbadge" role="img" aria-label="Đã xác minh" width="${size || 16}" height="${size || 16}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#121212"/><path d="M8 12.5l2.6 2.5L16 9.5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const premium = (size) => `<span title="Gói trả phí" style="display:inline-flex;width:${size || 18}px;height:${size || 18}px;border-radius:99px;background:#121212;align-items:center;justify-content:center">${starIc((size || 18) * 0.6, '#C8F43C')}</span>`;
+  const googleG = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+
+  /* ---------- trạng thái ---------- */
+  let S, ui = {}, ctx;
+  const typing = {};
+  function myServices() { return S.me.services; }
+  function seedConvos() {
+    const t = Date.now();
+    const M = (f, x, k, extra) => Object.assign({ f, x, k, t: hhmm() }, extra || {});
+    return [
+      { id: 'c1', role: 'B', pid: 'a1', s: 'khieng', title: 'Khiêng tủ gỗ 3 cánh xuống tầng 1', desc: 'Tủ gỗ 3 cánh, từ tầng 3 xuống tầng 1, không có thang máy. Cần 2 người.', units: [[150000, 'chuyến'], [80000, 'giờ']], ui: 0, qty: 1, when: 'Ngay bây giờ', place: 'Dịch Vọng · cách 0,8 km', addr: 'Số 12, ngõ 68 Dịch Vọng Hậu', st: 'incoming', deadline: t + 13 * 60000, t: t - 60000,
+        msgs: [M('sys', 'Chị Mai gửi lời nhờ'), M('them', 'Mình cần khiêng tủ 2 người ngay bây giờ, 150k nhé. Bạn tới được không?')] },
+      { id: 'c2', role: 'A', pid: 'b2', s: 'khieng', title: 'Khiêng tủ lên tầng 3', desc: 'Tủ quần áo 2 cánh lên tầng 3.', units: [[150000, 'chuyến']], ui: 0, qty: 1, when: 'Hôm nay, 21:20', place: AREA, addr: 'Nhà bạn · ' + AREA, st: 'reported', t: t - 120000,
+        msgs: [M('sys', 'Đã chốt đơn · 150.000đ'), M('them', 'Mình đang đến, 10 phút nữa nhé.'), M('me', 'Ok bạn, nhà ở tầng 3, không có thang máy nhé.'), M('sys', 'Quốc Bảo bắt đầu làm'), M('them', 'Mình xong rồi nha, bạn kiểm tra giúp mình.'), M('them', '', 'pay')] },
+      { id: 'c3', role: 'B', pid: 'a2', s: 'muaho', title: 'Mua hộ đồ ăn tối cho 6 người', desc: 'Cơm gà ở quán đầu ngõ, mình gửi tiền đồ ăn khi nhận.', units: [[60000, 'đơn']], ui: 0, qty: 1, when: 'Hôm nay, 18:30', place: 'Nghĩa Tân', addr: 'Số 5, ngõ 2 Nghĩa Tân', st: 'billSent', t: t - 300000,
+        msgs: [M('sys', 'Đã chốt đơn · 60.000đ'), M('me', 'Mình mua xong rồi, đang mang tới.'), M('me', '', 'pay'), M('them', 'Mình chuyển rồi nhé, bạn kiểm tra giúp mình.'), M('them', '', 'bill')] },
+      { id: 'c4', role: 'A', pid: 'b4', s: 'dondep', title: 'Dọn nhà 2 phòng trước khi có khách', desc: 'Lau sàn, dọn bếp, phòng khách.', units: [[90000, 'giờ'], [700000, 'căn']], ui: 0, qty: 3, when: 'Tối nay, 19:00', place: AREA, addr: 'Nhà bạn · ' + AREA, st: 'sent', deadline: t + 14 * 60000, t: t - 400000,
+        msgs: [M('sys', 'Bạn đã gửi lời nhờ cho Lan Anh'), M('me', 'Chị dọn giúp em nhà 2 phòng tối nay được không ạ?')] },
+      { id: 'c5', role: 'B', pid: 'a3', s: 'giatui', title: 'Giặt ủi 4kg quần áo', desc: 'Áo sơ mi cần ủi phẳng.', units: [[30000, 'kg']], ui: 0, qty: 4, when: 'Hôm nay', place: 'Quan Hoa', addr: 'Số 21 Quan Hoa', st: 'working', t: t - 900000,
+        msgs: [M('sys', 'Đã chốt đơn · 120.000đ'), M('them', 'Cô để đồ ở bảo vệ nhé cháu.'), M('me', 'Dạ cháu lấy rồi ạ, chiều cháu mang trả.')] },
+      { id: 'c6', role: 'A', pid: 'b7', s: 'thietke', title: 'Thiết kế banner quán', desc: 'Banner khai trương 2m x 1m.', units: [[100000, 'mẫu']], ui: 0, qty: 1, when: 'Hôm qua', place: 'Online', addr: 'Online', st: 'paid', reviewed: 5, t: t - 86400000,
+        msgs: [M('sys', 'Đã chốt đơn · 100.000đ'), M('them', 'Mình gửi file rồi nhé.'), M('sys', 'Đã thanh toán · đơn hoàn thành')] },
+      { id: 'c7', role: 'B', pid: 'a6', s: 'dondep', title: 'Dọn bếp sau tiệc', desc: '', units: [[80000, 'giờ']], ui: 0, qty: 2, when: 'Hôm qua', place: 'Mai Dịch', addr: 'Mai Dịch', st: 'paid', t: t - 90000000,
+        msgs: [M('sys', 'Đã chốt đơn · 160.000đ'), M('them', 'Cảm ơn bạn nhiều nhé!'), M('sys', 'Đã nhận tiền · đơn hoàn thành')] }
+    ];
+  }
+  function fresh() {
+    return {
+      v: 1, authed: false, seq: 100, cancels: 2,
+      me: { name: '', email: '', working: true, verifiedOnly: false, bank: null,
+        services: [{ s: 'khieng', note: 'Có xe ba gác', prices: [[150000, 'chuyến'], [80000, 'giờ']] }, { s: 'dondep', note: '', prices: [[80000, 'giờ'], [600000, 'căn']] }] },
+      convos: seedConvos(), myJobs: [], ctx: { mode: 'nguoi', q: '' }
+    };
+  }
+  function load() { try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 1) return x; } catch (e) { } return fresh(); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  S = load(); ctx = S.ctx;
+  const convo = id => S.convos.find(c => c.id === id);
+  const person = pid => PEOPLE[pid] || { name: '?', color: '#eee', star: 5, reviews: 0 };
+  const nid = p => p + (++S.seq);
+  const total = c => c.units[c.ui][0] * c.qty;
+  const unitP = c => c.units[c.ui][0];
+  const unitN = c => c.units[c.ui][1];
+  function addMsg(c, f, x, kind) { c.msgs.push({ f, x, k: kind, t: hhmm() }); c.t = Date.now(); ui.toBottom = true; }
+
+  /* ---------- điều hướng ---------- */
+  let stack = [], pending = null;
+  const AUTH = ['welcome', 'email', 'otp', 'name', 'forgot'];
+  function parse() {
+    const h = location.hash.slice(1) || '/home';
+    const [path, qs] = h.split('?');
+    const parts = path.split('/').filter(Boolean);
+    return { h, name: parts[0] || 'home', id: parts[1] ? decodeURIComponent(parts[1]) : '', q: Object.fromEntries(new URLSearchParams(qs || '')) };
+  }
+  function go(h, mode) {
+    pending = mode || 'push';
+    if ('#' + h === location.hash) { onRoute(); return; }
+    if (mode === 'replace' || mode === 'tab') location.replace('#' + h); else location.hash = h;
+  }
+  function back(fallback) { if (stack.length > 1) { pending = 'pop'; history.back(); } else go(fallback || '/home', 'replace'); }
+  function onRoute() {
+    const h = location.hash.slice(1) || '/home';
+    const m = pending; pending = null; let anim;
+    if (m === 'tab') { stack = [h]; anim = 'fade'; }
+    else if (m === 'replace') { stack[Math.max(0, stack.length - 1)] = h; anim = 'fade'; }
+    else if (m === 'pop' || (stack.length > 1 && stack[stack.length - 2] === h)) { if (stack.length > 1) stack.pop(); anim = 'back'; }
+    else if (m === 'push') { stack.push(h); anim = 'fwd'; }
+    else { const i = stack.lastIndexOf(h); if (i >= 0) { stack = stack.slice(0, i + 1); anim = 'back'; } else { stack.push(h); anim = 'fwd'; } }
+    ui = {}; render(anim);
+  }
+  window.addEventListener('hashchange', onRoute);
+
+  /* ---------- vẽ ---------- */
+  let cur = null;
+  function build(r, anim) {
+    const fn = SCR[r.name] || SCR.home;
+    const el = document.createElement('div');
+    el.className = 'scr' + (anim ? ' in-' + anim : '');
+    el.innerHTML = fn(r) + sheetHtml(r);
+    return el;
+  }
+  function render(anim) {
+    let r = parse();
+    if (!S.authed && !AUTH.includes(r.name)) { pending = 'tab'; location.replace('#/welcome'); return; }
+    if (S.authed && AUTH.includes(r.name) && r.name !== 'forgot') { pending = 'tab'; location.replace('#/home'); return; }
+    cur = r;
+    const el = build(r, anim);
+    view.replaceChildren(el);
+    after(r, anim);
+    if (anim && SCR[r.name] && SCR[r.name].focus && window.innerWidth >= 560) { const f = el.querySelector(SCR[r.name].focus); if (f) setTimeout(() => f.focus(), 280); }
+    if (anim && r.name === 'chat') { const c = convo(r.id); if (c) arm(c); }
+  }
+  function after(r, anim) {
+    const b = view.querySelector('.body');
+    if (b && (ui.toBottom || (anim && r.name === 'chat'))) b.scrollTop = b.scrollHeight;
+    ui.toBottom = false; ui.sheetAnim = false;
+    tick();
+  }
+  // Vá phần thay đổi thay vì vẽ lại cả màn: giữ ô đang gõ, giữ vị trí cuộn
+  function morph(a, b) {
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
+    if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    if (a.nodeType !== 1) return;
+    for (const at of Array.from(a.attributes)) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+    for (const at of Array.from(b.attributes)) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+    const tag = a.tagName;
+    if (tag === 'INPUT') { if (a.type === 'checkbox') a.checked = b.checked; else if (a !== document.activeElement && a.value !== b.value) a.value = b.value; return; }
+    if (tag === 'TEXTAREA') { if (a !== document.activeElement && a.value !== b.value) a.value = b.value; return; }
+    const ac = Array.from(a.childNodes), bc = Array.from(b.childNodes);
+    for (let i = 0; i < bc.length; i++) { if (i < ac.length) morph(ac[i], bc[i]); else a.appendChild(bc[i]); }
+    for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+    if (tag === 'SELECT' && a !== document.activeElement) a.value = b.value;
+  }
+  function refresh() {
+    if (!cur || !view.firstChild) { render(null); return; }
+    const el = build(cur, null);
+    morph(view.firstChild, el);
+    after(cur, null);
+  }
+
+  /* ---------- thông báo trong app ---------- */
+  let toastTimer;
+  function toast(title, text, opts) {
+    opts = opts || {};
+    clearTimeout(toastTimer);
+    const icon = opts.pid ? av(opts.pid, 40) : `<span class="ico lime emo" style="width:40px;height:40px;font-size:20px">${opts.emoji || '🔔'}</span>`;
+    layer.innerHTML = `<button class="toast" ${opts.go ? `data-go="${opts.go}"` : 'data-a="hideToast"'}>${icon}<span class="col grow gap4"><span class="b" style="font-size:14px">${esc(title)}</span>${text ? `<span class="t-xs ell" style="color:#3a3a37">${esc(text)}</span>` : ''}</span></button>`;
+    toastTimer = setTimeout(hideToast, opts.ms || 3600);
+  }
+  function hideToast() { const t = layer.querySelector('.toast'); if (t) { t.classList.add('hide'); setTimeout(() => { if (t.parentNode) t.remove(); }, 260); } }
+  function notify(c, text) {
+    if (cur && cur.name === 'chat' && cur.id === c.id) return;
+    toast(person(c.pid).name, text, { pid: c.pid, go: '/chat/' + c.id });
+  }
+
+  /* ---------- đếm ngược ---------- */
+  function tick() {
+    view.querySelectorAll('[data-cd]').forEach(el => {
+      const ms = +el.dataset.cd - Date.now();
+      if (ms <= 0) { el.textContent = 'hết giờ'; return; }
+      const m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000);
+      el.textContent = 'còn ' + m + ':' + String(s).padStart(2, '0');
+    });
+    view.querySelectorAll('[data-rs]').forEach(el => {
+      const ms = +el.dataset.rs - Date.now();
+      el.textContent = ms > 0 ? 'Gửi lại mã sau 0:' + String(Math.ceil(ms / 1000)).padStart(2, '0') : '';
+      const btn = view.querySelector('[data-a="resend"]'); if (btn) btn.style.display = ms > 0 ? 'none' : '';
+    });
+  }
+  setInterval(tick, 1000);
+
+  /* ---------- mảnh giao diện dùng chung ---------- */
+  function av(pid, size, o) {
+    o = o || {};
+    const p = pid === 'me' ? { name: S.me.name || 'Bạn', color: '#C8F43C' } : person(pid);
+    const ini = lastWord(p.name).charAt(0).toUpperCase();
+    return `<span class="av${o.ring ? ' ring' : ''}" style="width:${size}px;height:${size}px;background:${p.color};font-size:${Math.round(size * 0.4)}px">${esc(ini)}${o.badge ? `<span class="badge">${o.badge}</span>` : ''}</span>`;
+  }
+  const svcIco = (sid, size, lime) => `<span class="ico emo${lime ? ' lime' : ''}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.5)}px">${(CAT[sid] || {}).icon || '✨'}</span>`;
+  const backBtn = (fb) => `<button class="ib" data-back="${fb || '/home'}" aria-label="Quay lại">${ic('back')}</button>`;
+  function top(title, o) {
+    o = o || {};
+    return `<div class="top">${o.noBack ? '' : backBtn(o.fb)}${title ? `<h1>${title}</h1>` : '<span class="grow"></span>'}${o.right || ''}</div>`;
+  }
+  function needCount() { return S.convos.filter(c => status(c).grp === 'need').length + S.myJobs.filter(j => j.st === 'open' && j.applicants.length).length; }
+  function tabbar(active) {
+    const n = needCount();
+    const t = (id, icon, label) => `<button class="${active === id ? 'on' : ''}" data-a="tab" data-v="${id}" aria-label="${label}">${active === id ? `<span style="position:relative;display:block;width:28px;height:28px">${ic(icon, 28, { fill: id === 'me' ? '#C8F43C' : 'none', stroke: '#C8F43C', sw: 2.6, style: 'position:absolute;left:2px;top:2px' })}${ic(icon, 28, { fill: id === 'me' ? '#121212' : 'none', sw: 2.2, style: 'position:absolute;left:0;top:0' })}</span>` : ic(icon, 28)}${id === 'activity' && n ? `<span class="cnt">${n}</span>` : ''}</button>`;
+    return `<div class="tabbar"><nav>${t('home', 'compass', 'Khám phá')}${t('activity', 'clip', 'Hoạt động')}${t('me', 'person', 'Cá nhân')}</nav><button class="fab" data-go="/post" aria-label="Đăng việc">${ic('plus', 28, { sw: 2.4 })}</button></div>`;
+  }
+  function modeSw() {
+    const on = ctx.mode;
+    return `<button class="modeSw" data-a="toggleMode" aria-label="Đổi giữa tìm người và tìm việc"><span class="${on === 'nguoi' ? 'on' : ''}">${ic('person', 18, { stroke: on === 'nguoi' ? '#C8F43C' : '#121212' })}</span><span class="${on === 'viec' ? 'on' : ''}">${ic('bag', 18, { stroke: on === 'viec' ? '#C8F43C' : '#121212' })}</span></button>`;
+  }
+  function searchComposer(val) {
+    const ph = ctx.mode === 'nguoi' ? 'Gõ việc cần thuê, vd: khiêng tủ' : 'Gõ việc bạn muốn nhận, vd: dọn nhà';
+    return `<div class="composer">${modeSw()}<input id="q" data-m="q" data-enter="search" enterkeyhint="search" autocomplete="off" placeholder="${ph}" value="${esc(ui.q || '')}"><button class="send" data-a="search" aria-label="Tìm">${ic('arrow', 20, { stroke: '#C8F43C', sw: 2.5 })}</button></div>`;
+  }
+  function providers(sid) {
+    return Object.entries(PEOPLE).filter(([id, p]) => !p.hirer && p.services.some(x => x.s === sid))
+      .map(([id, p]) => ({ id, p, sv: p.services.find(x => x.s === sid) }))
+      .sort((a, b) => (a.p.status === 'ready' ? 0 : 1) - (b.p.status === 'ready' ? 0 : 1) || a.p.dist - b.p.dist);
+  }
+  function svcSummary(sid) {
+    const pr = providers(sid);
+    if (!pr.length) return { sub: 'chưa có người quanh đây', n: 0 };
+    const min = Math.min(...pr.map(x => Math.min(...x.sv.prices.map(p => p[0]))));
+    return { sub: 'từ ' + k(min) + ' · ' + km(Math.min(...pr.map(x => x.p.dist))), n: pr.length, min };
+  }
+  function matchService(q) {
+    const n = norm(q); let best = null, score = 0;
+    D.catalog.forEach(c => {
+      let sc = 0;
+      if (n.includes(norm(c.name).trim())) sc += 5;
+      c.kw.forEach(w => { if (n.includes(' ' + w.trim()) || n.includes(w)) sc += w.length > 4 ? 2 : 1; });
+      if (sc > score) { score = sc; best = c.id; }
+    });
+    return score >= 1 ? best : null;
+  }
+
+  /* ---------- trạng thái đơn ---------- */
+  function status(c) {
+    const n = person(c.pid).name; const A = c.role === 'A';
+    const m = {
+      A: {
+        sent: ['wait', 'Chờ trả lời'], declined: ['need', 'Bị từ chối', 'Tìm người khác'], accepted: ['wait', 'Chờ chốt đơn'], proposed: ['need', 'Chốt đơn', 'Xem chốt đơn'],
+        working: ['doing', 'Đang làm'], reported: ['need', 'Cần thanh toán', 'Thanh toán'], billSent: ['wait', 'Chờ xác nhận tiền'], paid: c.reviewed ? ['done', 'Xong'] : ['need', 'Chưa đánh giá', 'Đánh giá'], cancelled: ['done', 'Đã hủy']
+      },
+      B: {
+        incoming: ['need', 'Lời nhờ mới', 'Xem và nhận'], declinedMe: ['done', 'Bạn đã từ chối'], applied: ['wait', 'Chờ được chọn'], notChosen: ['done', 'Không được chọn'], accepted: ['need', 'Gửi chốt đơn', 'Chốt đơn'],
+        proposed: ['wait', 'Chờ đồng ý chốt'], working: ['doing', 'Đang làm', 'Báo xong'], reported: ['wait', 'Chờ chuyển tiền'], billSent: ['need', 'Kiểm tra tiền', 'Nhận tiền'], paid: c.reviewed ? ['done', 'Xong'] : ['need', 'Chưa đánh giá', 'Đánh giá'], cancelled: ['done', 'Đã hủy']
+      }
+    }[c.role][c.st] || ['done', c.st];
+    return { grp: m[0], label: m[1], act: m[2], who: n, A };
+  }
+
+  /* ---------- giả lập phía bên kia ---------- */
+  const armed = new Set();
+  function themSay(c, text, ms, then, kind) {
+    setTimeout(() => { typing[c.id] = true; refreshIf(c); }, Math.max(0, ms - 1600));
+    setTimeout(() => {
+      typing[c.id] = false;
+      if (text != null) addMsg(c, 'them', text, kind);
+      if (then) then();
+      save(); refreshIf(c, true);
+      if (text) notify(c, kind === 'chot' ? 'Đã gửi thẻ chốt đơn' : kind === 'bill' ? 'Đã gửi ảnh bill chuyển khoản' : text);
+    }, ms);
+  }
+  function refreshIf(c, any) { if (!cur) return; if (any || (cur.name === 'chat' && cur.id === c.id)) refresh(); }
+  function sys(c, x) { addMsg(c, 'sys', x); }
+  function arm(c) {
+    const key = c.id + ':' + c.st;
+    if (armed.has(key)) return; armed.add(key);
+    const p = person(c.pid); const n = p.name;
+    if (c.role === 'A') {
+      if (c.st === 'sent') {
+        if (p.willDecline) themSay(c, 'Xin lỗi bạn, giờ mình bận mất rồi 🙏', 4200, () => { c.st = 'declined'; sys(c, n + ' đã từ chối · bạn có thể nhờ người khác'); });
+        else themSay(c, 'Ok bạn, mình nhận nhé. Mình gửi chốt đơn liền.', 3000, () => { c.st = 'accepted'; sys(c, n + ' đã nhận lời nhờ'); arm(c); });
+      } else if (c.st === 'accepted') {
+        themSay(c, null, 2600, () => {
+          c.st = 'proposed'; c.deadline = Date.now() + 15 * 60000;
+          if (!c.fromJob) { const sv = p.services && p.services.find(x => x.s === c.s); if (sv) { c.units = clone(sv.prices); c.ui = 0; c.qty = c.qty || 1; } }
+          addMsg(c, 'them', '', 'chot'); notify(c, 'Đã gửi thẻ chốt đơn · chờ bạn đồng ý');
+        });
+      } else if (c.st === 'working') {
+        themSay(c, 'Mình xong rồi nha, bạn kiểm tra giúp mình.', 8000, () => { c.st = 'reported'; sys(c, n + ' báo xong'); addMsg(c, 'them', '', 'pay'); });
+      } else if (c.st === 'billSent') {
+        themSay(c, 'Mình nhận được tiền rồi, cảm ơn bạn nhiều!', 3600, () => { c.st = 'paid'; sys(c, 'Đã thanh toán · đơn hoàn thành'); });
+      }
+    } else {
+      if (c.st === 'applied') {
+        themSay(c, 'Bạn tới được trong bao lâu?', 4500, () => { c.st = 'accepted'; sys(c, n + ' đã chọn bạn 🎉 · gửi thẻ chốt đơn để bắt đầu'); });
+      } else if (c.st === 'proposed') {
+        themSay(c, 'Ok, mình đồng ý nhé.', 3200, () => { c.st = 'working'; sys(c, 'Đã chốt đơn · địa chỉ: ' + c.addr); });
+      } else if (c.st === 'reported') {
+        themSay(c, 'Mình chuyển rồi nhé, bạn kiểm tra giúp mình.', 4600, () => { c.st = 'billSent'; addMsg(c, 'them', '', 'bill'); });
+      }
+    }
+  }
+  function armJob(j) {
+    if (armed.has(j.id)) return; armed.add(j.id);
+    const cand = providers(j.s).map(x => x.id).filter(id => !j.applicants.includes(id));
+    const pick = (cand.length ? cand : ['b1', 'b2']).slice(0, 2);
+    pick.forEach((pid, i) => setTimeout(() => {
+      if (j.st !== 'open') return;
+      j.applicants.push(pid); save();
+      if (cur && ((cur.name === 'myjob' && cur.id === j.id) || cur.name === 'activity')) refresh();
+      if (!(cur && cur.name === 'myjob' && cur.id === j.id)) toast(person(pid).name + ' bấm Để tôi', j.title, { pid, go: '/myjob/' + j.id });
+    }, 3000 + i * 3500));
+  }
+
+  /* ---------- tấm trượt ---------- */
+  function openSheet(type, extra) { ui.sheet = Object.assign({ type }, extra || {}); ui.sheetAnim = true; refresh(); }
+  function sheetHtml(r) {
+    if (!ui.sheet) return '';
+    const f = SHEETS[ui.sheet.type]; if (!f) return '';
+    const anim = ui.sheetAnim ? '' : ' style="animation:none"';
+    return `<div class="backdrop" data-a="closeSheet"${anim}></div><div class="sheet"${anim}><div class="grab"></div>${f(r, ui.sheet)}</div>`;
+  }
+
+  /* ================= MÀN HÌNH ================= */
+  const SCR = {};
+
+  /* S01 Chào mừng */
+  SCR.welcome = () => {
+    const card = (sid, t1, t2, p, x, y, rot) => `<div class="tile" style="position:absolute;left:${x}px;top:${y}px;transform:rotate(${rot}deg);box-shadow:0 10px 30px rgba(18,18,18,.1)">${svcIco(sid, 44, sid === 'khieng')}<span class="col" style="padding-right:4px"><span class="t1">${t1}</span><span class="t2">${t2}</span></span><span class="price">${p}</span></div>`;
+    return `<div class="body" style="display:flex;flex-direction:column">
+      <div style="position:relative;height:300px;margin-top:calc(var(--st) + 24px)">${card('khieng', 'Khiêng tủ 2 người', 'cách 0,5 km · cần ngay', '150k', 20, 20, -4)}${card('dondep', 'Dọn nhà', 'có người ~10 phút', '200k', 110, 110, 3)}${card('muaho', 'Mua hộ đồ ăn', 'gần nhất 0,8 km', '30k', 40, 200, -2)}</div>
+      <div class="pad" style="margin-top:auto"><h1 class="h-xl" style="font-size:32px">Việc nhỏ,<br>có người <span style="background:var(--lime);padding:0 6px;border-radius:8px">ngay</span>.</h1>
+      <p class="t-sm" style="font-size:16px;margin:12px 0 0">Nhờ người ở gần làm giúp, hoặc nhận việc khi bạn rảnh.</p></div></div>
+      <div class="foot"><button class="btn white lg" data-a="google">${googleG} Tiếp tục với Google</button><button class="btn pri lg" data-go="/email">Dùng email</button>
+      <p class="t-xs center" style="margin:4px 0 0">Khi tiếp tục, bạn đồng ý với <u>Điều khoản</u> và <u>Chính sách riêng tư</u>.</p></div>`;
+  };
+  /* S02 Email */
+  SCR.email = () => {
+    const ok = /.+@.+\..+/.test(ui.em || '') && (ui.pw || '').length >= 8;
+    return `${top('', { fb: '/welcome' })}<div class="body pad"><h1 class="h-xl mt16">Đăng nhập hoặc tạo tài khoản</h1><p class="t-sm mt8">Email chưa có tài khoản sẽ nhận một mã xác minh.</p>
+      <label class="lbl mt24" for="em">Email</label><div class="field"><input id="em" type="email" inputmode="email" autocomplete="email" data-m="em" data-r placeholder="ban@gmail.com" value="${esc(ui.em || '')}"></div>
+      <label class="lbl mt16" for="pw">Mật khẩu</label><div class="field"><input id="pw" type="${ui.showPw ? 'text' : 'password'}" data-m="pw" data-r placeholder="Ít nhất 8 ký tự" value="${esc(ui.pw || '')}" data-enter="emailNext"><button class="ib plain" data-a="togglePw" aria-label="Hiện mật khẩu" style="width:36px;height:36px">${ic(ui.showPw ? 'eyeOff' : 'eye')}</button></div>
+      <button class="link mt16" data-go="/forgot">Quên mật khẩu?</button>
+      <p class="t-xs mt24">Bản demo: gõ email bất kỳ và mật khẩu từ 8 ký tự.</p></div>
+      <div class="foot"><button class="btn pri lg" data-a="emailNext" ${ok ? '' : 'disabled'}>Tiếp tục</button></div>`;
+  };
+  SCR.email.focus = '#em';
+  /* S03 OTP */
+  SCR.otp = () => {
+    if (!ui.rs) ui.rs = Date.now() + 42000;
+    const v = (ui.otp || '').slice(0, 6);
+    const boxes = Array.from({ length: 6 }, (_, i) => `<span class="${i === v.length ? 'on' : ''}">${esc(v[i] || '')}</span>`).join('');
+    return `${top('', { fb: '/email' })}<div class="body pad"><h1 class="h-xl mt16">Kiểm tra email</h1><p class="t-sm mt8">Mã 6 số đã gửi tới <b style="color:var(--ink)">${esc(S.pendingEmail || 'ban@gmail.com')}</b>. Mã dùng được trong 10 phút.</p>
+      <label style="position:relative;display:block;margin-top:24px"><div class="otp">${boxes}</div><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-m="otp" data-r data-enter="otpNext" value="${esc(v)}" style="position:absolute;inset:0;opacity:0;font-size:16px" aria-label="Mã xác minh"></label>
+      <div class="row mt16" style="justify-content:space-between"><span class="t-sm" data-rs="${ui.rs}"></span><button class="link" data-a="resend" style="display:none">Gửi lại mã</button><button class="link" data-back="/email">Đổi email</button></div>
+      <p class="t-xs mt16">Không thấy mã? Xem thư mục Spam hoặc Quảng cáo.</p><p class="t-xs">Bản demo: nhập 6 số bất kỳ.</p></div>
+      <div class="foot"><button class="btn pri lg" data-a="otpNext" ${v.length === 6 ? '' : 'disabled'}>Xác nhận</button></div>`;
+  };
+  SCR.otp.focus = '#otp';
+  /* S04 Tên */
+  SCR.name = () => `${top('', { fb: '/welcome' })}<div class="body pad"><h1 class="h-xl mt16">Mọi người sẽ gọi bạn là gì?</h1><p class="t-sm mt8">Tên hiện trên hồ sơ và trong trò chuyện. Đổi được sau trong Cá nhân.</p>
+      <div class="col" style="align-items:center;margin-top:28px;gap:10px"><button data-a="soon" data-v="Thêm ảnh đại diện" style="position:relative;width:104px;height:104px;border-radius:999px;background:var(--vio);border:none">${ui.nm ? `<span style="font-size:40px;font-weight:700">${esc(lastWord(ui.nm).charAt(0).toUpperCase())}</span>` : ''}<span style="position:absolute;right:0;bottom:0;width:36px;height:36px;border-radius:99px;background:var(--ink);display:flex;align-items:center;justify-content:center;border:3px solid var(--bg)">${ic('camera', 16, { stroke: '#C8F43C' })}</span></button><span class="t-sm">Thêm ảnh (không bắt buộc)</span></div>
+      <label class="lbl mt24" for="nm">Tên hiển thị</label><div class="field"><input id="nm" data-m="nm" data-r autocomplete="given-name" placeholder="Ví dụ: Minh" value="${esc(ui.nm || '')}" data-enter="finishName"></div></div>
+      <div class="foot"><button class="btn pri lg" data-a="finishName" ${(ui.nm || '').trim().length >= 2 ? '' : 'disabled'}>Bắt đầu</button></div>`;
+  SCR.name.focus = '#nm';
+  /* S05 Quên mật khẩu */
+  SCR.forgot = () => {
+    const st = ui.step || 1;
+    const bar = [1, 2, 3].map(i => `<span style="flex:1;height:4px;border-radius:9px;background:${i <= st ? 'var(--ink)' : 'var(--line)'}"></span>`).join('');
+    let body, btn, ok;
+    if (st === 1) { ok = /.+@.+\..+/.test(ui.fe || ''); body = `<h1 class="h-xl mt16">Quên mật khẩu</h1><p class="t-sm mt8">Nhập email đã đăng ký, mình gửi mã để đặt lại mật khẩu.</p><label class="lbl mt24" for="fe">Email</label><div class="field"><input id="fe" type="email" data-m="fe" data-r placeholder="ban@gmail.com" value="${esc(ui.fe || '')}"></div>`; btn = 'Gửi mã'; }
+    else if (st === 2) { const v = (ui.fo || '').slice(0, 6); ok = v.length === 6; body = `<h1 class="h-xl mt16">Nhập mã</h1><p class="t-sm mt8">Mã 6 số đã gửi tới <b style="color:var(--ink)">${esc(ui.fe)}</b>.</p><label style="position:relative;display:block;margin-top:24px"><div class="otp">${Array.from({ length: 6 }, (_, i) => `<span class="${i === v.length ? 'on' : ''}">${esc(v[i] || '')}</span>`).join('')}</div><input id="fo" inputmode="numeric" maxlength="6" data-m="fo" data-r value="${esc(v)}" style="position:absolute;inset:0;opacity:0;font-size:16px" aria-label="Mã"></label><p class="t-xs mt16">Bản demo: nhập 6 số bất kỳ.</p>`; btn = 'Tiếp tục'; }
+    else { ok = (ui.np || '').length >= 8; body = `<h1 class="h-xl mt16">Mật khẩu mới</h1><p class="t-sm mt8">Ít nhất 8 ký tự.</p><label class="lbl mt24" for="np">Mật khẩu mới</label><div class="field"><input id="np" type="${ui.showPw ? 'text' : 'password'}" data-m="np" data-r value="${esc(ui.np || '')}"><button class="ib plain" data-a="togglePw" aria-label="Hiện mật khẩu" style="width:36px;height:36px">${ic(ui.showPw ? 'eyeOff' : 'eye')}</button></div>`; btn = 'Lưu mật khẩu'; }
+    return `<div class="top">${st > 1 ? `<button class="ib" data-a="forgotBack" aria-label="Quay lại">${ic('back')}</button>` : backBtn('/email')}<div class="row grow" style="gap:6px">${bar}</div><span class="t-xs">${st}/3</span></div>
+      <div class="body pad">${body}</div><div class="foot"><button class="btn pri lg" data-a="forgotNext" ${ok ? '' : 'disabled'}>${btn}</button></div>`;
+  };
+
+  /* Khám phá – trang chủ */
+  SCR.home = () => {
+    const h = new Date().getHours();
+    const when = h < 11 ? 'Sáng nay' : h < 14 ? 'Trưa nay' : h < 18 ? 'Chiều nay' : 'Tối nay';
+    const job = id => { const j = D.jobs.find(x => x.id === id); return `<button class="tile job" data-go="/job/${j.id}">${svcIco(j.s, 44)}<span class="col"><span class="t1">${esc(CAT[j.s].name)}</span><span class="t2">${j.urgent ? 'Cần ngay' : esc(j.when)} · ${j.online ? 'online' : km(j.dist)}</span></span><span class="price">${k(j.price)}</span></button>`; };
+    const svc = sid => { const x = svcSummary(sid); return `<button class="tile" data-a="pickService" data-v="${sid}" style="padding-right:18px">${svcIco(sid, 44)}<span class="col"><span class="t1">${esc(CAT[sid].name)}</span><span class="t2">${esc(x.sub)}</span></span></button>`; };
+    const rows = [[job('j1'), svc('khieng'), svc('dondep'), job('j5'), svc('chuyennha')], [svc('dichtl'), job('j2'), svc('cuuho'), svc('lamnail'), svc('chupanh')], [svc('daykem'), job('j3'), svc('thucung'), job('j4'), svc('dienthoai'), job('j6')], [svc('muaho'), svc('diennuoc'), svc('giatui'), svc('trongbe'), svc('nauan')]];
+    return `<div class="body" style="padding-top:calc(var(--st) + 20px)"><div class="pad"><div class="row t-sm s" style="gap:8px"><span class="dot"></span>${hhmm()} · ${AREA}</div><h1 class="h-xl mt8">${when} nhờ tí gì?</h1></div>
+      <div class="col gap8 mt20">${rows.map(r => `<div class="hs">${r.join('')}</div>`).join('')}</div>
+      <div class="pad mt20"><div class="row t-xs" style="gap:14px"><span class="row" style="gap:6px"><span style="width:14px;height:14px;border-radius:5px;border:2px solid var(--ink)"></span>Việc đang cần người</span><span class="row" style="gap:6px"><span style="width:14px;height:14px;border-radius:5px;border:1px solid var(--line);background:#fff"></span>Dịch vụ có người làm</span></div></div><div style="height:16px"></div></div>
+      <div class="pad" style="padding-bottom:4px"><button class="composer" data-go="/search" style="width:100%;text-align:left;padding:0 6px 0 18px">${ic('search', 20, { stroke: '#5B5B57' })}<span class="grow t-sm" style="font-size:16px">Gõ việc cần làm, vd: khiêng tủ…</span><span class="send">${ic('arrow', 20, { stroke: '#C8F43C', sw: 2.5 })}</span></button></div>
+      ${tabbar('home')}`;
+  };
+
+  /* Tìm kiếm – bắt đầu */
+  SCR.search = () => {
+    const nguoi = ctx.mode === 'nguoi';
+    const items = nguoi
+      ? ['dondep', 'khieng', 'muaho', 'thucung', 'nauan', 'chupanh', 'diennuoc', 'giaoho'].map(sid => { const x = svcSummary(sid); return `<button class="tile" data-a="pickService" data-v="${sid}" style="width:100%;border-radius:20px;padding-right:10px">${svcIco(sid, 40)}<span class="col grow" style="min-width:0"><span class="t1 ell">${esc(CAT[sid].name)}</span><span class="t2 ell">${x.n ? x.n + ' người · ' + k(x.min) : 'chưa có người'}</span></span></button>`; })
+      : D.jobs.map(j => `<button class="tile" data-go="/job/${j.id}" style="width:100%;border-radius:20px;padding-right:10px">${svcIco(j.s, 40)}<span class="col grow" style="min-width:0"><span class="t1 ell">${esc(CAT[j.s].name)}</span><span class="t2 ell">${k(j.price)} · ${j.online ? 'online' : km(j.dist)}</span></span></button>`);
+    return `${top('', { right: `<button class="ib" data-a="soon" data-v="Lịch sử tìm kiếm" aria-label="Lịch sử">${ic('history')}</button>` })}
+      <div class="body pad" style="padding-top:20px"><p class="t-sm s" style="margin:0 0 10px">${nguoi ? 'Mọi người hay nhờ' : 'Việc quanh bạn'}</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${items.join('')}</div></div>
+      <div class="pad" style="padding-bottom:calc(var(--sb) + 14px)"><div style="margin-bottom:10px;padding:10px 14px;border-radius:14px;background:var(--ink);color:#fff;font-size:12px;line-height:1.45">${nguoi ? 'Đang tìm <b>người làm</b>. Bấm nút bên trái để chuyển sang tìm việc.' : 'Đang tìm <b>việc để nhận</b>. Bấm nút bên trái để chuyển sang tìm người.'}</div>${searchComposer()}</div>`;
+  };
+  SCR.search.focus = '#q';
+
+  /* Kết quả tìm */
+  SCR.results = (r) => {
+    const sid = r.id; const c = CAT[sid]; const q = r.q.q || c.name;
+    const nguoi = ctx.mode === 'nguoi';
+    let list;
+    if (nguoi) {
+      const pr = providers(sid);
+      list = pr.length ? `<p style="font-size:16px;line-height:1.5;margin:10px 0 14px">Mình hiểu bạn đang tìm <b>người làm</b>. ${pr.length} người nhận ${esc(c.name.toLowerCase())}, ai sẵn sàng ở trên:</p><div class="col gap12">` + pr.map(({ id, p, sv }) => {
+        const ready = p.status === 'ready';
+        return `<div class="pc" data-go="/p/${id}?s=${sid}">${av(id, 64, { ring: ready, badge: p.premium ? starIc(10, '#C8F43C') : '' })}<span class="col grow gap4"><span class="row" style="gap:6px;font-size:16px;font-weight:700">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="row t-sm" style="gap:6px;color:var(--ink)">${starIc(13)} <b>${star(p.star)}</b> · ${km(p.dist)}</span><span class="row t-xs s" style="gap:6px;color:${ready ? '#4E7000' : 'var(--mut)'}"><span class="dot ${ready ? '' : 'hollow'}"></span>${ready ? 'Sẵn sàng' : 'Online 20 phút trước'}</span></span>
+          <span class="col" style="align-items:flex-end;gap:8px"><span class="price" style="background:#FFD86B"><small>từ</small>${k(Math.min(...sv.prices.map(x => x[0])))}</span><button class="btn sm ${ready ? 'lime' : 'out'} auto" data-a="request" data-v="${id}|${sid}">Nhờ tí</button></span></div>`;
+      }).join('') + '</div>'
+        : `<div class="empty card mt16">${svcIco(sid, 56)}<b style="font-size:18px">Chưa có ai nhận ${esc(c.name.toLowerCase())} quanh bạn</b><span class="t-sm">Đăng việc để người ở gần thấy và bấm Để tôi. Thường có người trong 10 phút.</span><button class="btn pri sm auto mt8" data-go="/post?s=${sid}">Đăng việc ${esc(c.name.toLowerCase())}</button></div>`;
+    } else {
+      const js = D.jobs.filter(j => j.s === sid);
+      list = js.length ? `<p style="font-size:16px;line-height:1.5;margin:10px 0 14px">Có ${js.length} việc ${esc(c.name.toLowerCase())} quanh bạn:</p><div class="col gap12">` + js.map(jobCard).join('') + '</div>'
+        : `<div class="empty card mt16">${svcIco(sid, 56)}<b style="font-size:18px">Chưa có việc ${esc(c.name.toLowerCase())} quanh bạn</b><span class="t-sm">Bật Nhận việc và thêm dịch vụ này để được báo khi có người cần.</span><button class="btn pri sm auto mt8" data-go="/services">Thêm vào dịch vụ của bạn</button></div>`;
+    }
+    const whens = ['Ngay bây giờ', 'Tối nay', 'Cuối tuần', 'Chọn giờ…'];
+    const wsel = ctx.when || 'Ngay bây giờ';
+    return `${top('', { fb: '/search', right: `<button class="ib" data-a="soon" data-v="Lịch sử tìm kiếm" aria-label="Lịch sử">${ic('history')}</button>` })}
+      <div class="body pad" style="padding-top:12px;padding-bottom:16px"><div class="bub out" style="margin-left:auto;width:fit-content">${esc(q)}</div>
+      <div class="row mt16" style="gap:8px"><span class="dot"></span><span class="pill vio">Đang tìm: ${nguoi ? 'Người làm' : 'Việc để nhận'}</span><span class="pill">${c.icon} ${esc(c.name)}</span></div>${list}
+      ${nguoi && providers(sid).length ? `<p class="t-sm s mt20" style="margin-bottom:8px">Bạn cần lúc nào?</p><div class="qr">${whens.map(w => `<button style="${w === wsel ? 'background:var(--ink);color:#fff;border-color:var(--ink)' : ''}" data-a="setWhen" data-v="${w}">${w}</button>`).join('')}</div>` : ''}</div>
+      <div class="pad" style="padding-bottom:calc(var(--sb) + 14px);padding-top:8px">${searchComposer()}</div>`;
+  };
+  function jobCard(j) {
+    const ap = S.convos.find(c => c.jobId === j.id);
+    return `<div class="pc" data-go="/job/${j.id}">${svcIco(j.s, 52)}<span class="col grow gap4" style="min-width:0"><span class="b" style="font-size:16px;line-height:1.3">${esc(j.title)}</span><span class="row t-xs" style="gap:6px">${j.urgent ? `<span class="s" style="color:var(--ink)">⚡ Cần ngay</span> · ` : esc(j.when) + ' · '}${j.online ? 'online' : km(j.dist)}</span><span class="t-xs">${esc(person(j.by).name)} · ★ ${star(person(j.by).star)}</span></span><span class="col" style="align-items:flex-end;gap:8px"><span class="price">${k(j.price)}</span><button class="btn sm ${ap ? 'out' : 'lime'} auto" ${ap ? `data-go="/chat/${ap.id}"` : `data-a="apply" data-v="${j.id}"`}>${ap ? 'Đã gửi' : 'Để tôi'}</button></span></div>`;
+  }
+
+  /* Hỏi lại khi chưa hiểu */
+  SCR.ask = (r) => {
+    const q = r.q.q || '';
+    const sug = (r.q.s || 'khieng,giaoho').split(',');
+    return `${top('', { fb: '/search' })}<div class="body pad" style="padding-top:12px"><div class="bub out" style="margin-left:auto;width:fit-content">${esc(q)}</div>
+      <div class="row mt16" style="gap:8px"><span class="dot"></span><span class="pill vio">Đang tìm: ${ctx.mode === 'nguoi' ? 'Người làm' : 'Việc để nhận'}</span></div>
+      <p style="font-size:16px;line-height:1.5;margin:10px 0 14px">Mình chưa chắc ý bạn. Có phải bạn cần:</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px">${sug.map(s => `<button class="chip" style="height:52px;font-size:16px" data-a="pickService" data-v="${s}"><span class="emo" style="font-size:20px">${CAT[s].icon}</span>${esc(CAT[s].name)}</button>`).join('')}<button class="chip" style="height:52px;font-size:16px;border:1.5px dashed var(--ink)" data-a="openCatalog" data-v="pickService">Khác…</button></div>
+      <p class="t-xs mt16">Chọn xong là mình tìm luôn. Lựa chọn này giúp Nhờ Tí hiểu những câu tương tự tốt hơn lần sau.</p></div>
+      <div class="pad" style="padding-bottom:calc(var(--sb) + 14px)">${searchComposer()}</div>`;
+  };
+
+  /* Hồ sơ người làm (3b) */
+  SCR.p = (r) => {
+    const pid = r.id; const p = person(pid); const sid = r.q.s;
+    const ready = p.status === 'ready';
+    const dark = `linear-gradient(180deg,rgba(18,18,18,0) 45%,rgba(18,18,18,.55)),${p.color}`;
+    const photo = `<div class="pf-photo" style="background:${dark}"><span style="font-size:180px;font-weight:700;color:rgba(18,18,18,.12);margin-top:-40px">${esc(lastWord(p.name).charAt(0))}</span>
+      <div style="position:absolute;left:16px;right:16px;top:calc(var(--st) + 12px);display:flex;gap:4px">${[0, 1, 2].map(i => `<span style="flex:1;height:3px;border-radius:9px;background:rgba(255,255,255,${i ? '.45' : '.95'})"></span>`).join('')}</div>
+      <div style="position:absolute;left:20px;right:20px;bottom:76px;color:#fff"><div class="row" style="gap:8px"><span style="font-size:32px;font-weight:700">${esc(p.name)}</span>${p.verified ? vbadge(22).replace('#121212', '#C8F43C').replace('#fff', '#121212') : ''}${p.premium ? premium(22) : ''}</div>
+      <div class="row mt8" style="gap:8px">${p.hirer ? `<span class="pill" style="background:rgba(255,255,255,.9)">Người nhờ</span>` : `<span class="pill ${ready ? 'lime' : ''}" style="${ready ? '' : 'background:rgba(255,255,255,.9)'}"><span class="dot ${ready ? '' : 'hollow'}" style="width:6px;height:6px"></span>${ready ? 'Đang rảnh' : 'Online 20 phút trước'}</span><span style="font-size:14px">cách ${km(p.dist)}</span>`}</div></div></div>`;
+    const stats = `<div class="card stats">${p.hirer ? `<div><b>${starIc(16)} ${star(p.star)}</b><span class="t-xs">${p.reviews} đánh giá</span></div><div><b>${p.connects}</b><span class="t-xs">việc đã nhờ</span></div><div><b>${p.reply}</b><span class="t-xs">phản hồi</span></div>` : `<div><b>${starIc(16)} ${star(p.star)}</b><span class="t-xs">${p.reviews} đánh giá</span></div><div><b>${p.connects}</b><span class="t-xs">lượt kết nối</span></div><div><b>${p.reply}</b><span class="t-xs">phản hồi</span></div>`}</div>`;
+    const intro = p.intro ? `<div class="card mt12" style="padding:16px"><b style="font-size:16px">Giới thiệu</b><p class="t-sm" style="margin:6px 0 0;color:var(--ink)">${esc(p.intro)}</p></div>` : '';
+    const svcs = p.services ? `<div class="card mt12" style="padding:14px 0 6px"><b style="font-size:16px;padding:0 16px">Dịch vụ của ${esc(p.name)} · ${p.services.length}</b>
+      ${[...p.services].sort((a, b) => (a.s === sid ? -1 : 0) - (b.s === sid ? -1 : 0)).map((sv, i) => `<button class="svc${sv.s === sid ? ' hit' : ''}" data-a="setPfSvc" data-v="${sv.s}" style="width:${sv.s === sid ? 'calc(100% - 16px)' : '100%'};background:${sv.s === sid ? '#F6FCE3' : 'transparent'};border-left:none;border-right:none;border-bottom:none;text-align:left;${i === 0 && sv.s !== sid ? 'border-top:none' : ''}">${sv.s === sid ? '<span class="tag">Bạn đang tìm</span>' : ''}${svcIco(sv.s, 40)}<span class="col grow" style="min-width:0"><b style="font-size:16px">${esc(CAT[sv.s].name)}</b>${sv.note ? `<span class="t-xs">${esc(sv.note)}</span>` : ''}</span><span class="col" style="align-items:flex-end">${sv.prices.map((x, j) => `<span style="font-size:${j ? 12 : 14}px;font-weight:${j ? 500 : 700};color:${j ? 'var(--mut)' : 'var(--ink)'};white-space:nowrap">${vnd(x[0])}<span style="font-weight:500;color:var(--mut)"> / ${esc(x[1])}</span></span>`).join('')}</span></button>`).join('')}</div>` : '';
+    const revs = `<div class="card mt12" style="padding:16px"><div class="row"><b style="font-size:16px" class="grow">Đánh giá</b><span class="row t-sm" style="gap:4px;color:var(--ink)">${starIc(14)}<b>${star(p.star)}</b> · ${p.reviews}</span></div>${D.reviews.map(rv => `<div class="mt16"><div class="row" style="gap:8px"><span class="av" style="width:28px;height:28px;background:var(--soft);font-size:12px">${esc(lastWord(rv.by).charAt(0))}</span><b style="font-size:14px" class="grow">${esc(rv.by)}</b><span class="t-xs">${esc(rv.when)}</span></div><div class="row mt8" style="gap:2px">${Array.from({ length: 5 }, (_, i) => starIc(12, i < rv.star ? '#121212' : '#D4D2CA')).join('')}<span class="t-xs" style="margin-left:6px">${esc(CAT[rv.s].name)}</span></div><p style="font-size:14px;line-height:1.5;margin:6px 0 0">${esc(rv.text)}</p></div>`).join('')}</div>`;
+    const chosen = ui.pfSvc || sid || (p.services && p.services[0].s);
+    const sticky = p.hirer ? '' : `<div class="sticky"><div class="card row" style="padding:0 6px 0 14px;height:48px;margin-bottom:8px;border-radius:999px;gap:8px"><span class="emo">${CAT[chosen].icon}</span><span class="grow ell" style="font-size:14px;font-weight:600">${esc(CAT[chosen].name)} · ${esc(ctx.when || 'Ngay bây giờ')}</span><button class="link" data-a="openSheetBtn" data-v="pfEdit" style="padding:0 10px">Sửa</button></div><button class="btn lime lg" data-a="request" data-v="${pid}|${chosen}" style="justify-content:space-between;padding:0 22px">Nhờ ${esc(p.name)} ngay ${ic('arrow')}</button></div>`;
+    return `${photo}<div class="body" style="position:relative;z-index:2"><div class="pf-sheet">${stats}${intro}${svcs}${revs}</div></div>
+      <div style="position:absolute;left:16px;right:16px;top:calc(var(--st) + 26px);display:flex;justify-content:space-between;z-index:4">${backBtn('/home')}<button class="ib" data-a="soon" data-v="Báo cáo, chặn, chia sẻ" aria-label="Thêm">${ic('more', 20, { fill: '#121212' })}</button></div>${sticky}`;
+  };
+
+  /* Chi tiết việc người khác đăng (S22) */
+  SCR.job = (r) => {
+    const j = D.jobs.find(x => x.id === r.id); if (!j) return SCR.home(r);
+    const p = person(j.by); const ap = S.convos.find(c => c.jobId === j.id);
+    const row = (icon, l, v, sub) => `<div class="row" style="align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)"><span class="ico" style="width:36px;height:36px;border-radius:10px">${ic(icon, 18)}</span><span class="col"><span class="t-xs">${l}</span><b style="font-size:14px;line-height:1.45">${v}</b>${sub ? `<span class="t-xs">${sub}</span>` : ''}</span></div>`;
+    return `${top('', { fb: '/home', right: `<button class="ib" data-a="soon" data-v="Chia sẻ việc" aria-label="Chia sẻ">${ic('share')}</button>` })}
+      <div class="body pad" style="padding-top:16px;padding-bottom:16px"><div class="row" style="gap:14px;align-items:flex-start">${svcIco(j.s, 64, true)}<div class="col gap4"><h1 class="h-lg">${esc(j.title)}</h1><span class="row t-sm" style="gap:6px;color:var(--ink)">${j.urgent ? ic('bolt', 16, { fill: '#FFB938', stroke: '#FFB938' }) + '<b>Cần ngay</b> · ' : ''}đăng ${esc(j.posted)}</span></div></div>
+      <div class="card mt16" style="padding:16px"><span style="font-size:28px;font-weight:700">${vnd(j.price)}</span><span class="t-sm"> / ${esc(j.unit)}</span></div>
+      <div class="card mt12" style="padding:0 16px">${row('clock', 'Khi nào', esc(j.when)).replace('border-top:1px solid var(--line)', '')}${row('pin', 'Ở đâu', esc(j.place) + (j.online ? '' : ', cách bạn ' + km(j.dist)), j.online ? '' : 'Địa chỉ đầy đủ hiện khi bạn được chọn')}${row('note', 'Mô tả', esc(j.desc))}</div>
+      <button class="card mt12 row" data-go="/p/${j.by}" style="padding:12px 16px;width:100%;text-align:left">${av(j.by, 44)}<span class="col grow"><span class="row" style="gap:6px;font-weight:700">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="t-xs">★ ${star(p.star)} · đã nhờ ${p.connects} việc</span></span>${ic('chevR')}</button>
+      <div class="row mt12" style="gap:8px;flex-wrap:wrap"><span class="pill">${ic('check', 14)} Chỉ nhận người đã xác minh · bạn đủ điều kiện</span><span class="pill">${j.applicants + (ap ? 1 : 0)} người đã bấm Để tôi</span></div></div>
+      <div class="foot">${ap ? `<button class="btn pri lg" data-go="/chat/${ap.id}">Xem trò chuyện</button>` : `<button class="btn lime lg" data-a="apply" data-v="${j.id}" style="justify-content:space-between;padding:0 22px">Để tôi ${ic('arrow')}</button>`}<p class="t-xs center" style="margin:0">Người nhờ chọn trong 15 phút. Không được chọn thì bạn được báo.</p></div>`;
+  };
+
+  /* Việc mình đăng – chờ người bấm Để tôi */
+  SCR.myjob = (r) => {
+    const j = S.myJobs.find(x => x.id === r.id); if (!j) return SCR.activity(r);
+    if (j.st === 'open') armJob(j);
+    const list = j.applicants.length ? j.applicants.map(pid => { const p = person(pid); const sv = p.services && p.services.find(x => x.s === j.s); return `<div class="pc">${av(pid, 52, { ring: true })}<span class="col grow gap4" style="min-width:0"><span class="row" style="gap:6px;font-weight:700;font-size:16px">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="t-sm" style="color:var(--ink)">★ ${star(p.star)} · ${km(p.dist)}</span><span class="t-xs">${sv ? 'Giá của họ: ' + vnd(sv.prices[0][0]) + ' / ' + sv.prices[0][1] : 'Đồng ý giá bạn đưa'}</span></span><span class="col gap8"><button class="btn sm lime auto" data-a="choose" data-v="${j.id}|${pid}" ${j.st !== 'open' ? 'disabled' : ''}>Chọn</button><button class="btn sm out auto" data-go="/p/${pid}?s=${j.s}">Hồ sơ</button></span></div>`; }).join('')
+      : `<div class="empty"><span class="dot amber" style="width:14px;height:14px"></span><b style="font-size:16px">Đang báo cho người làm quanh bạn…</b><span class="t-sm">Ai bấm Để tôi sẽ hiện ở đây. Thường có người trong vài phút.</span></div>`;
+    return `${top('Việc bạn đăng', { fb: '/activity' })}<div class="body pad" style="padding-top:14px;padding-bottom:20px">
+      <div class="card" style="padding:14px 16px"><div class="row" style="gap:12px">${svcIco(j.s, 48, true)}<span class="col grow"><b style="font-size:16px">${esc(j.title)}</b><span class="t-xs">${esc(j.when)} · ${esc(j.place)}</span></span><span class="price">${k(j.price)}</span></div></div>
+      <div class="row mt20" style="justify-content:space-between"><b style="font-size:18px">${j.st === 'cancelled' ? 'Việc đã hủy' : j.st === 'chosen' ? 'Bạn đã chọn người' : 'Người bấm Để tôi'}</b>${j.st === 'open' ? `<span class="t-xs" data-cd="${j.deadline}"></span>` : ''}</div>
+      <div class="col gap12 mt12">${list}</div>
+      ${j.st === 'chosen' ? `<button class="btn pri mt16" data-go="/chat/${j.convoId}">Mở trò chuyện</button>` : ''}</div>
+      ${j.st === 'open' ? `<div class="foot"><button class="btn out" data-a="cancelJob" data-v="${j.id}">Hủy việc này</button></div>` : ''}`;
+  };
+
+  /* Đăng việc nhanh */
+  SCR.post = (r) => {
+    if (ui.ps === undefined) { ui.ps = r.q.s || ''; ui.pw = 'Ngay bây giờ'; ui.pr = 'Trong 3 km'; }
+    const top6 = ['khieng', 'dondep', 'muaho', 'giaoho', 'diennuoc', 'trongbe'];
+    if (ui.ps && !top6.includes(ui.ps)) top6.unshift(ui.ps);
+    const ok = ui.ps && (ui.price || 0) >= 10000;
+    const chips = (arr, key, act) => arr.map(x => `<button class="chip${ui[key] === x ? ' on' : ''}" data-a="${act}" data-v="${x}">${x}</button>`).join('');
+    return `<div style="height:calc(var(--st) + 40px);flex-shrink:0;background:rgba(18,18,18,.38)" data-back="/home"></div>
+      <div class="scr" style="position:relative;flex:1;border-radius:28px 28px 0 0;margin-top:-28px;box-shadow:0 -10px 40px rgba(0,0,0,.12)"><div class="grab" style="width:40px;height:5px;border-radius:9px;background:#D4D2CA;margin:10px auto 0"></div>
+      <div class="row" style="padding:10px 20px 0"><div class="col grow"><h1 class="h-lg">Đăng việc</h1><span class="t-sm">Người ở gần sẽ thấy ngay và bấm Để tôi.</span></div><button class="ib" data-back="/home" aria-label="Đóng">${ic('x')}</button></div>
+      <div class="body pad" style="padding-top:16px;padding-bottom:12px">
+      <span class="lbl">Loại việc</span><div class="row" style="flex-wrap:wrap;gap:8px">${top6.map(s => `<button class="chip${ui.ps === s ? ' on' : ''}" data-a="postSvc" data-v="${s}"><span class="emo">${CAT[s].icon}</span>${esc(CAT[s].name)}</button>`).join('')}<button class="chip" style="border:1.5px dashed var(--ink)" data-a="openCatalog" data-v="postSvc">Khác…</button></div>
+      <label class="lbl mt20" for="pt">Việc cụ thể <span class="t-xs">(không bắt buộc)</span></label><div class="field"><input id="pt" data-m="pt" placeholder="${ui.ps ? 'Vd: ' + esc(CAT[ui.ps].name.toLowerCase()) + ' 2 phòng' : 'Vd: khiêng tủ xuống tầng 1'}" value="${esc(ui.pt || '')}"></div>
+      <span class="lbl mt20">Khi nào</span><div class="row" style="flex-wrap:wrap;gap:8px">${chips(['Ngay bây giờ', 'Tối nay', 'Ngày mai'], 'pw', 'postWhen')}</div>
+      <label class="lbl mt20" for="pp">Bao nhiêu tiền</label><div class="field"><input id="pp" inputmode="numeric" data-money="price" data-r placeholder="Vd: 150.000" value="${ui.price ? ui.price.toLocaleString('vi-VN') : ''}"><span class="t-sm s">đ</span></div>
+      ${ui.ps ? `<p class="t-xs" style="margin:6px 0 0">Người quanh đây thường lấy ${svcSummary(ui.ps).n ? 'từ ' + vnd(svcSummary(ui.ps).min) : 'khoảng 100.000đ'} cho việc này.</p>` : ''}
+      <span class="lbl mt20">Ở đâu</span><div class="field">${ic('pin', 18)}<input data-m="pa" value="${esc(ui.pa || 'Vị trí hiện tại · ' + AREA)}"></div>
+      <div class="row mt8" style="flex-wrap:wrap;gap:8px">${chips(['Trong 1 km', 'Trong 3 km', 'Trong 5 km'], 'pr', 'postRad')}</div>
+      <label class="lbl mt20" for="pd">Mô tả thêm <span class="t-xs">(không bắt buộc)</span></label><div class="field ta"><textarea id="pd" data-m="pd" rows="3" placeholder="Tầng mấy, có thang máy không, cần mang gì…">${esc(ui.pd || '')}</textarea></div>
+      <label class="chk mt12"><input type="checkbox" data-m="pv" ${ui.pv ? 'checked' : ''}> Chỉ nhận người đã xác minh</label></div>
+      <div class="foot" style="padding-top:8px"><button class="btn pri lg" data-a="postJob" ${ok ? '' : 'disabled'}>${ok ? 'Đăng việc · ' + k(ui.price) : 'Chọn loại việc và giá'}</button></div></div>`;
+  };
+
+  /* Hoạt động */
+  SCR.activity = () => {
+    const f = ui.f || 'all';
+    const items = S.convos.map(c => ({ c, s: status(c), t: c.t })).concat(S.myJobs.filter(j => j.st === 'open').map(j => ({ j, s: { grp: j.applicants.length ? 'need' : 'wait', label: j.applicants.length ? j.applicants.length + ' người Để tôi' : 'Đang tìm người', act: j.applicants.length ? 'Chọn người' : '' }, t: j.t })));
+    items.sort((a, b) => b.t - a.t);
+    const cnt = g => items.filter(x => x.s.grp === g).length;
+    const shown = items.filter(x => f === 'all' || x.s.grp === f);
+    const fl = [['all', 'Tất cả'], ['need', 'Cần bạn'], ['wait', 'Đang chờ'], ['doing', 'Đang làm'], ['done', 'Xong']];
+    const roleIc = A => A ? ic('person', 12, { fill: '#121212', stroke: '#121212' }) : ic('bag', 12, { stroke: '#121212' });
+    const pillCls = g => g === 'need' ? 'lime' : g === 'doing' ? 'vio' : '';
+    const card = x => {
+      if (x.j) { const j = x.j; return `<div class="card row" data-go="/myjob/${j.id}" style="padding:14px;gap:12px;align-items:center;cursor:pointer">${svcIco(j.s, 52)}<span class="col grow gap4" style="min-width:0"><b class="ell" style="font-size:16px">${esc(CAT[j.s].name)}</b><span class="t-xs ell">Việc bạn đăng · ${esc(j.when)}</span><span class="row" style="gap:6px"><span class="pill ${pillCls(x.s.grp)}">${roleIc(true)} ${esc(x.s.label)}</span></span></span><span class="col" style="align-items:flex-end;gap:8px"><b style="font-size:16px">${k(j.price)}</b>${x.s.act ? `<span class="btn sm lime auto">${x.s.act}</span>` : ''}</span></div>`; }
+      const c = x.c; const p = person(c.pid);
+      return `<div class="card row" data-go="/chat/${c.id}" style="padding:14px;gap:12px;align-items:center;cursor:pointer;${x.s.grp === 'done' ? 'opacity:.75' : ''}">${av(c.pid, 52)}<span class="col grow gap4" style="min-width:0"><b class="ell" style="font-size:16px"><span class="emo">${CAT[c.s].icon}</span> ${esc(CAT[c.s].name)}</b><span class="row t-xs" style="gap:4px">${esc(p.name)}${p.verified ? vbadge(13) : ''}</span><span class="row"><span class="pill ${pillCls(x.s.grp)}" title="${c.role === 'A' ? 'Bạn nhờ' : 'Bạn làm'}">${roleIc(c.role === 'A')} ${esc(x.s.label)}</span></span></span><span class="col" style="align-items:flex-end;gap:8px"><b style="font-size:16px">${k(total(c))}</b>${x.s.act ? `<button class="btn sm ${x.s.grp === 'need' ? 'lime' : 'white'} auto" data-a="quick" data-v="${c.id}">${x.s.act}</button>` : ''}</span></div>`;
+    };
+    return `<div class="top" style="padding-top:calc(var(--st) + 16px)"><h1 class="h-xl grow">Hoạt động</h1><button class="ib" data-a="soon" data-v="Tìm trong hoạt động" aria-label="Tìm">${ic('search')}</button></div>
+      <div class="hs" style="padding-top:14px;padding-bottom:4px;flex-shrink:0">${fl.map(([id, l]) => `<button class="chip${f === id ? ' on' : ''}" data-a="setF" data-v="${id}" style="height:40px">${l}${id !== 'all' && cnt(id) ? ` <span style="min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:${f === id ? 'var(--lime)' : 'var(--soft)'};color:var(--ink);font-size:12px;display:inline-flex;align-items:center;justify-content:center">${cnt(id)}</span>` : ''}</button>`).join('')}</div>
+      <div class="row t-xs pad" style="gap:14px;padding-top:6px;flex-shrink:0"><span class="row" style="gap:4px">${roleIc(true)} Bạn nhờ</span><span class="row" style="gap:4px">${roleIc(false)} Bạn làm</span></div>
+      <div class="body pad" style="padding-top:10px;padding-bottom:12px"><div class="col gap12">${shown.length ? shown.map(card).join('') : `<div class="empty">${ic('clip', 40)}<b>Chưa có gì ở đây</b><span class="t-sm">Việc bạn nhờ và việc bạn nhận sẽ hiện ở đây.</span></div>`}</div></div>
+      ${tabbar('activity')}`;
+  };
+
+  /* Trò chuyện – đơn ghim ở đầu */
+  SCR.chat = (r) => {
+    const c = convo(r.id); if (!c) return SCR.activity(r);
+    const p = person(c.pid); const A = c.role === 'A'; const n = p.name;
+    const live = ['working', 'reported', 'billSent'].includes(c.st);
+    const sub = A ? (c.st === 'sent' ? `<span class="dot hollow"></span>Thường trả lời ${p.reply}` : live ? `<span class="dot"></span>${c.st === 'working' ? 'Đang làm việc của bạn' : 'Đã báo xong'}` : (p.status === 'ready' ? `<span class="dot"></span>Sẵn sàng` : `<span class="dot hollow"></span>Online 20 phút trước`)) : `<span class="dot"></span>Online · ★ ${star(p.star)}`;
+    const head = `<div class="top">${backBtn('/activity')}<button data-go="/p/${c.pid}${A ? '?s=' + c.s : ''}" style="border:none;background:none;padding:0" aria-label="Xem hồ sơ">${av(c.pid, 40, { ring: A && live })}</button><div class="col grow gap4" style="min-width:0"><span class="row" style="gap:5px;font-size:16px;font-weight:700">${esc(n)}${p.verified ? vbadge() : ''}</span><span class="row t-xs s" style="gap:6px">${sub}</span></div><button class="ib" data-a="soon" data-v="Báo cáo hoặc chặn" aria-label="Tuỳ chọn">${ic('more', 20, { fill: '#121212' })}</button></div>`;
+    // trạng thái ghim
+    const S2 = pinAct(c);
+    const subline = c.st === 'working' ? 'Đang làm · ' + esc(c.when) : c.st === 'paid' ? 'Hoàn thành' : esc(c.when) + ' · ' + esc(c.place);
+    const pin = `<div class="pin"><button class="row" data-a="togglePin" style="width:100%;gap:12px;padding:12px 14px;border:none;background:none;text-align:left">${svcIco(c.s, 44, !['cancelled', 'declined', 'declinedMe', 'notChosen'].includes(c.st))}<span class="col grow" style="min-width:0;gap:2px"><b class="ell" style="font-size:16px">${esc(c.title)}</b><span class="t-xs ell">${subline}</span></span><span class="price">${k(total(c))}</span>${ic(ui.pinOpen ? 'chevU' : 'chevD', 20)}</button>
+      ${ui.pinOpen ? `<div class="col gap8" style="padding:4px 14px 14px;border-top:1px dashed var(--line)"><div class="kv mt8"><span>Việc</span><span>${esc(c.desc || c.title)}</span></div><div class="kv"><span>Khi nào</span><span>${esc(c.when)}</span></div><div class="kv"><span>Ở đâu</span><span>${['working', 'reported', 'billSent', 'paid'].includes(c.st) ? esc(c.addr) : esc(c.place) + '<br><span class="t-xs">Địa chỉ đầy đủ hiện khi hai bên chốt đơn</span>'}</span></div><div class="kv"><span>Giá</span><span>${vnd(unitP(c))} / ${esc(unitN(c))}${c.qty > 1 ? ' × ' + c.qty : ''}</span></div><div class="kv"><span>${A ? 'Người làm' : 'Người nhờ'}</span><span>★ ${star(p.star)}${p.verified ? ' · đã xác minh CCCD' : ''}</span></div></div>` : ''}
+      ${S2 ? `<div class="act"><div class="msg"><span class="dot ${S2.dot || ''}"></span><span class="grow">${S2.text}</span>${S2.cd ? `<span class="t-xs b" style="color:var(--ink)" data-cd="${S2.cd}"></span>` : ''}</div>${S2.btns && S2.btns.length ? `<div class="${S2.btns.length > 1 ? 'g2' : 'col'}">${S2.btns.map(b => `<button class="btn sm ${b[1]}" data-a="${b[2]}" data-v="${c.id}">${b[0]}</button>`).join('')}</div>` : ''}</div>` : ''}</div>`;
+    const msgs = c.msgs.map((m, i) => msgHtml(c, m, i)).join('') + (typing[c.id] ? '<div class="typing"><i></i><i></i><i></i></div>' : '');
+    const qrs = quickReplies(c);
+    return `${head}${pin}<div class="body"><div class="msgs">${msgs}</div></div>
+      <div class="pad" style="padding-top:6px;padding-bottom:calc(var(--sb) + 14px);display:flex;flex-direction:column;gap:10px">${qrs.length ? `<div class="qr">${qrs.map(q => `<button data-a="say" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
+      <div class="composer"><button class="plus" data-a="soon" data-v="Gửi ảnh" aria-label="Gửi ảnh">${ic('plus')}</button><input id="msg" data-m="msg" data-enter="send" enterkeyhint="send" autocomplete="off" placeholder="Nhắn cho ${esc(n)}…" value="${esc(ui.msg || '')}"><button class="send" data-a="send" aria-label="Gửi">${ic('arrow', 20, { stroke: '#C8F43C', sw: 2.5 })}</button></div></div>`;
+  };
+  function pinAct(c) {
+    const n = person(c.pid).name;
+    const T = {
+      A: {
+        sent: { dot: 'amber', text: 'Đã gửi · chờ ' + esc(n) + ' trả lời', cd: c.deadline, btns: [['Hủy nhờ', 'out', 'askCancel']] },
+        declined: { dot: 'grey', text: esc(n) + ' đã từ chối', btns: [['Tìm người khác', 'pri', 'findOther']] },
+        accepted: { dot: 'amber', text: esc(n) + ' đã nhận · đang soạn chốt đơn' },
+        proposed: { dot: 'amber', text: esc(n) + ' gửi chốt đơn · chờ bạn đồng ý', cd: c.deadline },
+        working: { text: 'Đã chốt · ' + esc(n) + ' đang làm', btns: [['Hủy đơn', 'out', 'askCancel']] },
+        reported: { text: esc(n) + ' báo xong · chờ bạn thanh toán', btns: [['Có vấn đề', 'out', 'issue'], ['Xem thanh toán', 'pri', 'openPay']] },
+        billSent: { dot: 'amber', text: 'Đã gửi bill · chờ ' + esc(n) + ' xác nhận' },
+        paid: c.reviewed ? { text: 'Hoàn thành · bạn đã đánh giá ' + '★'.repeat(c.reviewed) } : { text: 'Đã thanh toán · hoàn thành', btns: [['Đánh giá ' + esc(n), 'pri', 'review']] },
+        cancelled: { dot: 'grey', text: 'Đơn đã hủy' + (c.reason ? ' · ' + esc(c.reason) : ''), btns: [['Nhờ lại', 'out', 'reRequest']] }
+      },
+      B: {
+        incoming: { dot: 'amber', text: esc(n) + ' nhờ bạn · trả lời trước khi hết giờ', cd: c.deadline, btns: [['Từ chối', 'out', 'decline'], ['Nhận việc', 'pri', 'accept']] },
+        declinedMe: { dot: 'grey', text: 'Bạn đã từ chối · người nhờ được báo để tìm người khác', btns: [['Hoàn tác', 'out', 'undoDecline']] },
+        applied: { dot: 'amber', text: 'Đã bấm Để tôi · chờ người nhờ chọn', cd: c.deadline, btns: [['Rút lại', 'out', 'withdraw']] },
+        notChosen: { dot: 'grey', text: 'Người nhờ đã chọn người khác' },
+        accepted: { text: 'Bạn đã nhận · gửi thẻ Chốt đơn để bắt đầu', btns: [['Gửi thẻ Chốt đơn', 'pri', 'composeChot']] },
+        proposed: { dot: 'amber', text: 'Đã gửi chốt đơn · chờ ' + esc(n) + ' đồng ý', cd: c.deadline },
+        working: { text: 'Bạn đang làm việc này', btns: [['Nhận tiền mặt', 'out', 'cash'], ['Báo xong', 'pri', 'report']] },
+        reported: { dot: 'amber', text: 'Đã gửi thông tin thanh toán · chờ ' + esc(n) + ' chuyển tiền' },
+        billSent: { text: esc(n) + ' đã gửi bill · kiểm tra tài khoản rồi xác nhận', btns: [['Chưa thấy tiền', 'out', 'notYet'], ['Đã nhận tiền', 'lime', 'gotMoney']] },
+        paid: c.reviewed ? { text: 'Hoàn thành · bạn đã đánh giá ' + '★'.repeat(c.reviewed) } : { text: 'Đã nhận tiền · hoàn thành', btns: [['Đánh giá ' + esc(n), 'pri', 'review']] },
+        cancelled: { dot: 'grey', text: 'Đơn đã hủy' + (c.reason ? ' · ' + esc(c.reason) : '') }
+      }
+    };
+    return T[c.role][c.st];
+  }
+  function quickReplies(c) {
+    const A = c.role === 'A';
+    const m = A ? { sent: ['Bạn tới được không?', 'Giá này ổn chứ?'], proposed: ['Bạn tới lúc mấy giờ?', 'Có cần chuẩn bị gì không?'], working: ['Bạn tới chưa?', 'Nhà ở tầng 3 nhé', 'Mình để cửa mở'], reported: ['Đã nhận, cảm ơn bạn', 'Chưa ổn, mình nhắn lại'], billSent: ['Bạn kiểm tra giúp mình'] }
+      : { incoming: ['Hỏi thêm chi tiết', 'Đề xuất giá khác', 'Hẹn giờ khác'], accepted: ['Mình tới trong ~10 phút', 'Cần mang dụng cụ không?'], applied: ['Mình tới trong ~10 phút'], working: ['Mình đang tới', 'Mình tới rồi', 'Gửi ảnh việc đã làm'], reported: ['Bạn kiểm tra giúp mình'], billSent: ['Mình nhận được rồi, cảm ơn'] };
+    return m[c.st] || [];
+  }
+  function msgHtml(c, m, i) {
+    const n = person(c.pid).name; const A = c.role === 'A';
+    if (m.f === 'sys') return `<span class="sys">${esc(m.x)} · ${m.t}</span>`;
+    if (m.k === 'chot') return chotCard(c, m, i);
+    if (m.k === 'pay') {
+      const mine = m.f === 'me';
+      return `<button class="card row" ${!mine ? 'data-a="openPay" data-v="' + c.id + '"' : ''} style="align-self:${mine ? 'flex-end' : 'flex-start'};max-width:84%;padding:12px 14px;gap:12px;text-align:left"><span class="ico lime" style="width:40px;height:40px;border-radius:99px">${ic('card', 20)}</span><span class="col grow"><b style="font-size:14px">${mine ? 'Bạn đã gửi thông tin thanh toán' : esc(n) + ' đã gửi thông tin thanh toán'}</b><span class="t-xs">${vnd(total(c))}${mine ? ' · ' + esc((S.me.bank || {}).bank || 'tiền mặt') : ' · bấm để xem'}</span></span>${mine ? '' : ic('chevR', 18)}</button>`;
+    }
+    if (m.k === 'bill') {
+      const mine = m.f === 'me';
+      return `<div class="col" style="align-self:${mine ? 'flex-end' : 'flex-start'};gap:4px"><div style="width:180px;height:210px;border-radius:16px;background:linear-gradient(160deg,#EDEBE4,#DCD9CF);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px solid var(--hair)">${ic('image', 32, { stroke: '#8A8880' })}<span class="t-xs center">Ảnh bill chuyển khoản<br><b style="color:var(--ink)">${vnd(total(c))}</b></span></div><span class="t-xs" style="text-align:${mine ? 'right' : 'left'}">${m.t}</span></div>`;
+    }
+    return `<div class="bub ${m.f === 'me' ? 'out' : 'in'}">${esc(m.x)}</div>`;
+  }
+  function chotCard(c, m, i) {
+    const lastChot = c.msgs.map(x => x.k).lastIndexOf('chot') === i;
+    const n = person(c.pid).name; const A = c.role === 'A';
+    const done = ['working', 'reported', 'billSent', 'paid'].includes(c.st) && lastChot;
+    const editable = A && c.st === 'proposed' && lastChot;
+    const cancelled = c.st === 'cancelled' && lastChot;
+    const from = m.f === 'me' ? 'bạn' : n;
+    let body = `<div class="row" style="gap:12px;padding:12px 0">${svcIco(c.s, 40)}<span class="col"><b style="font-size:16px">${esc(CAT[c.s].name)}</b><span class="t-xs">${esc(c.title)}</span></span></div>`;
+    if (editable) {
+      body += (c.units.length > 1 ? `<div class="col gap8" style="padding:12px 0;border-top:1px solid var(--line)"><span class="t-sm">Tính theo</span><div class="seg">${c.units.map((u, j) => `<button class="${c.ui === j ? 'on' : ''}" data-a="chotUnit" data-v="${c.id}|${j}">${esc(u[1].charAt(0).toUpperCase() + u[1].slice(1))} · ${k(u[0])}</button>`).join('')}</div></div>` : '')
+        + `<div class="ln"><span>Số lượng</span><div class="stepper"><button data-a="chotQty" data-v="${c.id}|-1" aria-label="Bớt">${ic('minus', 16)}</button><span>${c.qty} ${esc(unitN(c))}</span><button data-a="chotQty" data-v="${c.id}|1" aria-label="Thêm">${ic('plus', 16)}</button></div></div>`;
+    } else {
+      body += `<div class="ln"><span>Tính theo</span><span>${c.qty} ${esc(unitN(c))} × ${vnd(unitP(c))}</span></div>`;
+    }
+    body += `<div class="ln"><span>Khi nào</span><span>${esc(c.when)}</span></div><div class="ln"><span>Ở đâu</span><span>${done ? esc(c.addr) : A ? 'Gửi ' + esc(n) + ' khi bạn đồng ý' : 'Hiện khi người nhờ đồng ý'}</span></div>
+      <div class="row" style="justify-content:space-between;align-items:baseline;padding:12px 0 4px;border-top:1px solid var(--line)"><b style="font-size:16px">Tổng</b><span style="font-size:28px;font-weight:700;letter-spacing:-.01em">${vnd(total(c))}</span></div>`;
+    if (editable) body += `<span class="t-xs" style="display:block;padding-bottom:12px">Sửa số lượng sẽ gửi lại cho ${esc(n)} xem.</span><div class="g2w"><button class="btn sm out" data-a="askCancel" data-v="${c.id}">Hủy đơn</button><button class="btn sm pri" data-a="agree" data-v="${c.id}">Đồng ý chốt</button></div>`;
+    const head = done ? `<div class="head done"><b class="grow" style="font-size:16px">Đã chốt đơn</b><span class="t-xs s" style="color:var(--ink)">${m.t}</span></div>` : `<div class="head"><b class="grow" style="font-size:16px">${cancelled ? 'Đơn đã hủy' : 'Đề xuất chốt đơn'}</b><span class="t-xs s">từ ${esc(from)}</span></div>`;
+    return `<div class="card chot" id="chot" style="align-self:stretch;overflow:hidden;${!lastChot || cancelled ? 'opacity:.6' : ''}">${head}<div class="col" style="padding:4px 16px 16px">${body}</div></div>`;
+  }
+
+  /* Đánh giá */
+  SCR.review = (r) => {
+    const c = convo(r.id); if (!c) return SCR.activity(r);
+    const p = person(c.pid); const v = ui.stars || 0;
+    const tags = c.role === 'A' ? ['Đúng giờ', 'Nhiệt tình', 'Cẩn thận', 'Giá hợp lý'] : ['Rõ ràng', 'Trả tiền nhanh', 'Thân thiện', 'Đúng mô tả'];
+    const sel = ui.tags || [];
+    return `${top('', { fb: '/chat/' + c.id })}<div class="body pad" style="padding-top:8px">
+      <div class="col" style="align-items:center;gap:10px;padding:8px 0 20px;border-bottom:1px solid var(--line)"><span style="width:72px;height:72px;border-radius:99px;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center">${ic('check', 30)}</span><h1 class="h-lg">Hoàn thành</h1><span class="t-sm">${esc(CAT[c.s].name)} · ${vnd(total(c))} · ${c.role === 'A' ? 'đã thanh toán' : 'đã nhận tiền'}</span></div>
+      <p class="center b" style="font-size:16px;margin:24px 0 12px">Bạn thấy ${esc(p.name)} thế nào?</p>
+      <div class="stars">${[1, 2, 3, 4, 5].map(i => `<button data-a="setStars" data-v="${i}" aria-label="${i} sao">${i <= v ? starIc(38) : `<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.9z"/></svg>`}</button>`).join('')}</div>
+      ${v ? `<div class="row mt20" style="flex-wrap:wrap;gap:8px;justify-content:center">${tags.map(t => `<button class="chip${sel.includes(t) ? ' on' : ''}" style="height:40px" data-a="toggleTag" data-v="${t}">${t}</button>`).join('')}</div>` : ''}
+      <label class="lbl mt24" for="rc">Một dòng nhận xét <span class="t-xs">(không bắt buộc)</span></label><div class="field ta"><textarea id="rc" data-m="rc" rows="3">${esc(ui.rc || '')}</textarea></div>
+      <p class="t-xs center mt16">Điểm của hai bên chỉ hiện khi cả hai đã chấm xong.</p></div>
+      <div class="foot"><button class="btn pri lg" data-a="sendReview" data-v="${c.id}" ${v ? '' : 'disabled'}>Gửi đánh giá</button><button class="link" style="align-self:center" data-back="/activity">Để sau</button></div>`;
+  };
+
+  /* Cá nhân */
+  SCR.me = () => {
+    const me = S.me;
+    const li = (icon, label, right, act) => `<button class="li" ${act} style="width:100%;border-left:none;border-right:none;border-bottom:none;background:none;text-align:left">${ic(icon, 20)}<span class="grow">${label}</span>${right}</button>`;
+    return `<div class="body pad" style="padding-top:calc(var(--st) + 20px);padding-bottom:16px">
+      <div class="row" style="gap:14px">${av('me', 64)}<div class="col grow gap4"><span class="h-lg">${esc(me.name)}</span><span class="t-sm">${esc(me.email)} · ★ 4,8</span></div></div>
+      <div class="row mt20" style="gap:12px;padding:16px;border-radius:24px;background:var(--ink);color:#fff"><span class="col grow gap4"><b style="font-size:16px">Nhận việc</b><span class="t-xs" style="color:#D9D9D4">${me.working ? 'Bạn đang hiện trong kết quả tìm người và được báo việc mới quanh đây' : 'Đang tắt · bạn không nhận lời nhờ mới'}</span></span><button class="sw${me.working ? ' on' : ''}" data-a="toggleWorking" aria-label="Bật tắt nhận việc"></button></div>
+      <div class="card mt12" style="padding:14px 16px"><div class="row"><b class="grow" style="font-size:16px">Dịch vụ của bạn</b><button class="link" data-go="/services">Sửa</button></div><div class="col mt8">${me.services.length ? me.services.map(sv => `<div class="row" style="gap:10px;padding:8px 0;border-top:1px solid var(--line)"><span class="emo" style="font-size:20px">${CAT[sv.s].icon}</span><span class="grow s" style="font-size:14px">${esc(CAT[sv.s].name)}</span><span class="t-sm" style="color:var(--ink)">${sv.prices.map(p => k(p[0]) + '/' + p[1]).join(' · ')}</span></div>`).join('') : '<span class="t-sm">Chưa có dịch vụ nào. Thêm để người quanh đây tìm thấy bạn.</span>'}</div></div>
+      <div class="card list mt12" style="overflow:hidden">${li('card', 'Tài khoản nhận tiền', `<span class="t-sm s" style="color:var(--ink)">${me.bank ? esc(me.bank.bank) + ' ···· ' + esc(me.bank.no.slice(-4)) : 'Chưa thêm'}</span>${ic('chevR', 16)}`, 'data-go="/bank"')}
+      ${li('shield', 'Xác minh CCCD', '<span class="btn sm out auto" style="height:36px">Xác minh</span>', 'data-a="soon" data-v="Xác minh CCCD"')}
+      ${li('crown', 'Gói trả phí', '<span class="btn sm out auto" style="height:36px">Nâng cấp</span>', 'data-a="soon" data-v="Gói trả phí"')}
+      ${li('check', 'Chỉ nhận việc từ người đã xác minh', `<span class="sw${me.verifiedOnly ? ' on' : ''}"></span>`, 'data-a="toggleVerified"')}
+      ${li('history', 'Lịch sử việc', ic('chevR', 16), 'data-a="history"')}</div>
+      <div class="card list mt12" style="overflow:hidden">${li('info', 'Về bản demo này', ic('chevR', 16), 'data-a="openSheetBtn" data-v="about"')}${li('refresh', 'Đặt lại dữ liệu demo', '', 'data-a="reset"')}${li('logout', 'Đăng xuất', '', 'data-a="logout"')}</div></div>
+      ${tabbar('me')}`;
+  };
+
+  /* Thiết lập dịch vụ */
+  SCR.services = () => {
+    if (!ui.draft) ui.draft = clone(S.me.services);
+    const d = ui.draft;
+    const card = (sv, i) => `<div class="card" style="padding:14px 16px"><div class="row" style="gap:12px">${svcIco(sv.s, 40)}<b class="grow" style="font-size:16px">${esc(CAT[sv.s].name)}</b><button class="ib plain" data-a="rmSvc" data-v="${i}" aria-label="Bỏ dịch vụ">${ic('x')}</button></div>
+      <div class="row t-xs mt12" style="gap:8px"><span style="width:132px;padding-left:6px">Giá</span><span style="width:16px"></span><span>Đơn vị tính</span></div>
+      ${sv.prices.map((p, j) => `<div class="row mt8" style="gap:8px"><div class="field" style="width:132px;height:48px;padding:0 12px;border-radius:999px;background:var(--soft);border:none"><input inputmode="numeric" id="pr${i}_${j}" data-price="${i}|${j}" value="${p[0] ? p[0].toLocaleString('vi-VN') : ''}" placeholder="0" style="text-align:right;font-weight:700"><span class="s">đ</span></div><span class="t-sm">/</span><div class="field sel grow" style="height:48px;border-radius:999px;background:var(--soft);border:none"><select data-unit="${i}|${j}" aria-label="Đơn vị">${UNITS.map(u => `<option${u === p[1] ? ' selected' : ''}>${u}</option>`).join('')}</select></div>${sv.prices.length > 1 ? `<button class="ib plain" data-a="rmUnit" data-v="${i}|${j}" aria-label="Bỏ đơn vị" style="width:32px">${ic('x', 18)}</button>` : '<span style="width:32px"></span>'}</div>`).join('')}
+      ${sv.prices.length < 3 ? `<button class="row mt12 s" data-a="addUnit" data-v="${i}" style="border:none;background:none;padding:6px 0;font-size:14px;gap:8px">${ic('plus', 18)} Thêm đơn vị tính khác</button>` : ''}
+      <div class="field mt8" style="height:44px;background:var(--soft);border:none"><input data-note="${i}" placeholder="Mô tả ngắn, vd: có xe, có dụng cụ" value="${esc(sv.note || '')}" style="font-size:14px"></div></div>`;
+    return `${top('Dịch vụ của bạn', { fb: '/me' })}<div class="body pad" style="padding-top:10px;padding-bottom:16px"><p class="t-sm" style="margin:0">Chọn loại dịch vụ bạn nhận. Mỗi dịch vụ có thể đặt giá theo nhiều đơn vị, ví dụ theo chuyến, theo giờ hoặc theo m².</p>
+      <div class="row mt16" style="gap:8px"><b style="font-size:16px">Đang nhận</b><span class="pill lime" style="height:22px">${d.length}</span></div>
+      <div class="col gap12 mt12">${d.map(card).join('')}</div>
+      <button class="btn white mt12" data-a="openCatalog" data-v="addSvc">${ic('plus', 18)} Thêm loại dịch vụ</button></div>
+      <div class="foot"><button class="btn pri lg" data-a="saveSvcs">Lưu · ${d.length} dịch vụ</button></div>`;
+  };
+
+  /* Tài khoản nhận tiền (S26) */
+  SCR.bank = (r) => {
+    if (ui.bk === undefined) { const b = S.me.bank || {}; ui.bk = b.bank || ''; ui.bn = b.no || ''; ui.bh = b.holder || upperNoMark(S.me.name); }
+    const ok = ui.bk && (ui.bn || '').replace(/\D/g, '').length >= 6 && (ui.bh || '').trim().length >= 3;
+    return `${top('Tài khoản nhận tiền', { fb: '/me' })}<div class="body pad" style="padding-top:10px;padding-bottom:16px"><p class="t-sm" style="margin:0">Khi bạn báo xong việc, app gửi thông tin này cho người nhờ để họ chuyển khoản thẳng cho bạn. App không giữ tiền, không thu phí.</p>
+      <label class="lbl mt20" for="bk">Ngân hàng</label><div class="field sel"><select id="bk" data-m="bk" data-r><option value="">Chọn ngân hàng</option>${D.banks.map(b => `<option${b === ui.bk ? ' selected' : ''}>${b}</option>`).join('')}</select></div>
+      <label class="lbl mt16" for="bn">Số tài khoản</label><div class="field"><input id="bn" inputmode="numeric" data-m="bn" data-r placeholder="Nhập số tài khoản" value="${esc(ui.bn)}"></div>
+      <label class="lbl mt16" for="bh">Tên chủ tài khoản</label><div class="field"><input id="bh" data-m="bh" data-r data-upper style="text-transform:uppercase" placeholder="NGUYEN VAN A" value="${esc(ui.bh)}"></div><p class="t-xs" style="margin:6px 0 0">Viết hoa, không dấu, đúng như ở ngân hàng.</p>
+      <p class="lbl mt20">Người nhờ sẽ thấy</p><div class="card" style="overflow:hidden"><div class="row" style="padding:10px 14px;background:var(--lime)"><b class="grow" style="font-size:14px">Thông tin thanh toán</b><b style="font-size:14px">150k</b></div><div class="col gap4" style="padding:12px 14px;font-size:14px"><div class="kv"><span>Ngân hàng</span><span>${esc(ui.bk || '—')}</span></div><div class="kv"><span>Chủ tài khoản</span><span>${esc(upperNoMark(ui.bh || '') || '—')}</span></div><div class="kv"><span>Số tài khoản</span><span>${esc(ui.bn || '—')}</span></div></div></div>
+      <p class="t-xs mt8">Mã VietQR tạo từ thông tin này, có sẵn số tiền của từng đơn.</p></div>
+      <div class="foot"><button class="btn pri lg" data-a="saveBank" data-v="${esc(r.q.then || '')}" ${ok ? '' : 'disabled'}>Lưu tài khoản</button></div>`;
+  };
+
+  /* ---------- các tấm trượt ---------- */
+  const SHEETS = {};
+  SHEETS.cancel = (r, sh) => {
+    const c = convo(sh.id); const n = person(c.pid).name;
+    const before = ['sent', 'applied', 'accepted', 'proposed', 'incoming'].includes(c.st);
+    const reasons = c.role === 'A' ? ['Không cần nữa', 'Tìm được người khác', 'Người làm chưa đến', 'Giá không như đã chốt', 'Lý do khác'] : ['Có việc đột xuất', 'Không tới kịp', 'Việc khác mô tả', 'Giá không như đã chốt', 'Lý do khác'];
+    const sel = ui.reason;
+    if (before && c.st !== 'proposed') {
+      return `<div class="sbody"><h2 class="h-lg">${c.st === 'applied' ? 'Rút lại Để tôi?' : 'Hủy lời nhờ?'}</h2><p class="t-sm mt8">Chưa chốt đơn nên hủy lúc này không bị tính vào số lần hủy.</p></div><div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Giữ lại</button><button class="btn danger" data-a="doCancel" data-v="${c.id}">${c.st === 'applied' ? 'Rút lại' : 'Hủy lời nhờ'}</button></div></div>`;
+    }
+    return `<div class="sbody"><h2 class="h-lg">Hủy đơn này?</h2><p class="t-sm mt8">${c.st === 'proposed' ? 'Bạn chưa đồng ý chốt.' : 'Đơn đã chốt nên cần chọn lý do.'} ${esc(n)} sẽ được báo ngay.</p>
+      <div class="col gap8 mt16">${reasons.map(x => `<button class="radio${sel === x ? ' on' : ''}" data-a="setReason" data-v="${x}"><i></i>${x}</button>`).join('')}</div>
+      ${S.cancels >= 2 && c.st !== 'proposed' ? `<div class="warn mt16">${ic('warn', 20)}<span>Bạn đã hủy ${S.cancels} đơn trong 30 ngày. Hủy thêm lần này sẽ <b>tạm khóa nhờ và nhận việc 24 giờ</b>.</span></div>` : ''}</div>
+      <div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Giữ đơn</button><button class="btn danger" data-a="doCancel" data-v="${c.id}" ${sel || c.st === 'proposed' ? '' : 'disabled'}>Hủy đơn</button></div></div>`;
+  };
+  SHEETS.pay = (r, sh) => {
+    const c = convo(sh.id); const p = person(c.pid);
+    const acc = { bank: ['Vietcombank', 'Techcombank', 'MB Bank'][c.pid.charCodeAt(1) % 3], no: '0' + (451000390 + c.pid.charCodeAt(1) * 7919).toString().slice(0, 9), holder: upperNoMark(p.name) };
+    return `<div class="sbody"><div class="row"><h2 class="h-lg grow">Thanh toán cho ${esc(p.name)}</h2><button class="ib" data-a="closeSheet" aria-label="Đóng">${ic('x')}</button></div>
+      <div class="col mt16" style="align-items:center;gap:10px"><div class="qrbox">${fakeQR(c.id)}</div><span class="t-xs">Quét bằng app ngân hàng · số tiền đã điền sẵn</span><span style="font-size:32px;font-weight:700">${vnd(total(c))}</span></div>
+      <div class="card mt16" style="padding:4px 14px">${[['Ngân hàng', acc.bank], ['Chủ tài khoản', acc.holder], ['Số tài khoản', acc.no], ['Nội dung', 'NHOTI ' + c.id.toUpperCase()]].map(([a, b], i) => `<div class="row" style="min-height:48px;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="t-sm" style="width:110px">${a}</span><b class="grow" style="font-size:14px">${esc(b)}</b>${i >= 2 ? `<button class="ib plain" data-a="copy" data-v="${esc(b)}" aria-label="Sao chép" style="width:36px;height:36px">${ic('copy', 18)}</button>` : ''}</div>`).join('')}</div>
+      <p class="t-xs mt8">Tiền chuyển thẳng cho ${esc(p.name)}. Nhờ Tí không giữ tiền.</p></div>
+      <div class="foot"><button class="btn pri lg" data-a="sentBill" data-v="${c.id}">Tôi đã chuyển · gửi ảnh bill</button><button class="link" style="align-self:center" data-a="paidCash" data-v="${c.id}">Mình trả tiền mặt</button></div>`;
+  };
+  SHEETS.compose = (r, sh) => {
+    const c = convo(sh.id); const n = person(c.pid).name;
+    if (ui.cu === undefined) { const my = S.me.services.find(x => x.s === c.s); ui.units = my ? clone(my.prices) : clone(c.units); ui.cu = 0; ui.cq = c.qty || 1; }
+    const u = ui.units[ui.cu];
+    return `<div class="sbody"><h2 class="h-lg">Gửi thẻ chốt đơn</h2><p class="t-sm mt8">${esc(n)} xem và bấm Đồng ý là đơn bắt đầu. Giá lấy từ dịch vụ của bạn.</p>
+      <div class="card chot mt16" style="padding:4px 16px 12px"><div class="row" style="gap:12px;padding:12px 0">${svcIco(c.s, 40)}<span class="col"><b style="font-size:16px">${esc(CAT[c.s].name)}</b><span class="t-xs">${esc(c.title)}</span></span></div>
+      ${ui.units.length > 1 ? `<div class="col gap8" style="padding:12px 0;border-top:1px solid var(--line)"><span class="t-sm">Tính theo</span><div class="seg">${ui.units.map((x, j) => `<button class="${ui.cu === j ? 'on' : ''}" data-a="cUnit" data-v="${j}">${esc(x[1].charAt(0).toUpperCase() + x[1].slice(1))} · ${k(x[0])}</button>`).join('')}</div></div>` : ''}
+      <div class="ln"><span>Số lượng</span><div class="stepper"><button data-a="cQty" data-v="-1" aria-label="Bớt">${ic('minus', 16)}</button><span>${ui.cq} ${esc(u[1])}</span><button data-a="cQty" data-v="1" aria-label="Thêm">${ic('plus', 16)}</button></div></div>
+      <div class="ln"><span>Khi nào</span><span>${esc(c.when)}</span></div>
+      <div class="row" style="justify-content:space-between;align-items:baseline;padding:12px 0 0;border-top:1px solid var(--line)"><b style="font-size:16px">Tổng</b><span style="font-size:28px;font-weight:700">${vnd(u[0] * ui.cq)}</span></div></div></div>
+      <div class="foot"><button class="btn pri lg" data-a="sendChot" data-v="${c.id}">Gửi cho ${esc(n)}</button></div>`;
+  };
+  SHEETS.needBank = (r, sh) => `<div class="sbody"><span class="ico lime" style="width:56px;height:56px;border-radius:99px">${ic('card', 26)}</span><h2 class="h-lg mt16">Thêm tài khoản nhận tiền</h2><p class="t-sm mt8">Để người nhờ chuyển khoản cho bạn, app cần số tài khoản của bạn. Chỉ làm một lần.</p></div>
+    <div class="foot"><button class="btn pri lg" data-a="goBank" data-v="${sh.id}">Thêm tài khoản</button><button class="btn out" data-a="cash" data-v="${sh.id}">Lần này nhận tiền mặt</button></div>`;
+  SHEETS.cash = (r, sh) => { const c = convo(sh.id); return `<div class="sbody"><span class="ico lime" style="width:56px;height:56px;border-radius:99px">${ic('cash', 26)}</span><h2 class="h-lg mt16">Nhận tiền mặt ${vnd(total(c))}?</h2><p class="t-sm mt8">Bấm xác nhận khi bạn đã cầm đủ tiền. Đơn sẽ chuyển sang Hoàn thành.</p></div>
+    <div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Chưa</button><button class="btn pri" data-a="cashDone" data-v="${c.id}">Đã nhận đủ</button></div></div>`; };
+  SHEETS.issue = (r, sh) => `<div class="sbody"><h2 class="h-lg">Có vấn đề gì?</h2><p class="t-sm mt8">Mình nhắn cho người làm để hai bên xử lý trước khi thanh toán.</p><div class="col gap8 mt16">${['Chưa xong hết việc', 'Làm chưa đúng như mô tả', 'Có đồ bị hư hỏng', 'Vấn đề khác'].map(x => `<button class="radio" data-a="sendIssue" data-v="${sh.id}|${x}"><i></i>${x}</button>`).join('')}</div></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`;
+  SHEETS.catalog = (r, sh) => {
+    const q = norm(ui.cq2 || '');
+    const exclude = sh.exclude || [];
+    const items = D.catalog.filter(c => !exclude.includes(c.id) && (!q.trim() || norm(c.name).includes(q.trim()) || c.kw.some(w => w.includes(q.trim()))));
+    return `<div class="sbody"><h2 class="h-lg">Chọn loại dịch vụ</h2><div class="field mt12">${ic('search', 18, { stroke: '#5B5B57' })}<input id="cq2" data-m="cq2" data-r placeholder="Tìm loại dịch vụ" value="${esc(ui.cq2 || '')}"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;padding-bottom:20px">${items.map(c => `<button class="tile" data-a="catPick" data-v="${c.id}" style="width:100%;border-radius:16px;height:56px">${svcIco(c.id, 40)}<span class="t1 ell">${esc(c.name)}</span></button>`).join('') || '<span class="t-sm">Không thấy. Thử từ khác.</span>'}</div></div>`;
+  };
+  SHEETS.pfEdit = (r, sh) => {
+    const p = person(r.id); const chosen = ui.pfSvc || r.q.s || p.services[0].s;
+    return `<div class="sbody"><h2 class="h-lg">Nhờ ${esc(p.name)} việc gì?</h2><div class="col gap8 mt16">${p.services.map(sv => `<button class="radio${chosen === sv.s ? ' on' : ''}" data-a="setPfSvc" data-v="${sv.s}"><i></i><span class="emo">${CAT[sv.s].icon}</span><span class="grow">${esc(CAT[sv.s].name)}</span><span class="t-sm">${k(sv.prices[0][0])}/${sv.prices[0][1]}</span></button>`).join('')}</div>
+      <p class="lbl mt20">Khi nào</p><div class="row" style="flex-wrap:wrap;gap:8px">${['Ngay bây giờ', 'Tối nay', 'Ngày mai', 'Cuối tuần'].map(w => `<button class="chip${(ctx.when || 'Ngay bây giờ') === w ? ' on' : ''}" data-a="setWhen" data-v="${w}">${w}</button>`).join('')}</div></div>
+      <div class="foot"><button class="btn pri lg" data-a="closeSheet">Xong</button></div>`;
+  };
+  SHEETS.about = () => `<div class="sbody"><h2 class="h-lg">Về bản demo này</h2><div class="col gap12 mt12 t-sm" style="color:var(--ink);font-size:15px">
+    <p style="margin:0">Đây là bản bấm thử để kiểm tra trải nghiệm. Dữ liệu là dữ liệu mẫu cố định, không có máy chủ, không gửi tin nhắn hay tiền thật.</p>
+    <p style="margin:0"><b>Phía bên kia là giả lập:</b> khi bạn nhờ ai, vài giây sau họ tự trả lời, gửi chốt đơn, báo xong, xác nhận tiền. Thu Hà là người luôn từ chối, để thử trường hợp bị từ chối.</p>
+    <p style="margin:0"><b>Thử cả hai vai:</b> trong Hoạt động có sẵn việc bạn nhờ (biểu tượng người) và việc bạn làm (biểu tượng cặp).</p>
+    <p style="margin:0">Trạng thái lưu trong trình duyệt của máy này. Bấm <b>Đặt lại dữ liệu demo</b> để làm lại từ đầu.</p></div></div>
+    <div class="foot"><button class="btn pri lg" data-a="closeSheet">Đã hiểu</button></div>`;
+
+  function fakeQR(seed) {
+    let h = 0; for (const ch of seed + 'nhoti') h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const N = 25; let cells = '';
+    const rnd = () => (h = (h * 1103515245 + 12345) >>> 0) / 4294967296;
+    const finder = (x, y) => (x < 7 && y < 7) || (x > N - 8 && y < 7) || (x < 7 && y > N - 8);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (finder(x, y)) continue; if (rnd() > 0.52) cells += `<rect x="${x}" y="${y}" width="1" height="1"/>`; }
+    const f = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7" fill="none" stroke="#121212" stroke-width="1" transform="translate(.5 .5) scale(.857)" /><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
+    return `<svg viewBox="0 0 ${N} ${N}" width="100%" height="100%" fill="#121212" shape-rendering="crispEdges">${cells}<g>${[[0, 0], [N - 7, 0], [0, N - 7]].map(([x, y]) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`).join('')}</g></svg>`;
+  }
+
+  /* ================= HÀNH ĐỘNG ================= */
+  const A = {};
+  A.hideToast = hideToast;
+  A.soon = (v) => toast(v || 'Sắp có', 'Phần này chưa làm trong bản demo.', { emoji: '🛠️' });
+  A.tab = (v) => go('/' + v, 'tab');
+  A.closeSheet = () => { ui.sheet = null; refresh(); };
+  A.openSheetBtn = (v) => openSheet(v);
+  A.togglePw = () => { ui.showPw = !ui.showPw; refresh(); };
+  A.google = () => { S.pendingEmail = 'ban@gmail.com'; toast('Đã kết nối Google', 'ban@gmail.com', { emoji: '✅', ms: 1800 }); go('/name'); };
+  A.emailNext = () => { if (!(/.+@.+\..+/.test(ui.em || '') && (ui.pw || '').length >= 8)) return; S.pendingEmail = ui.em.trim(); go('/otp'); };
+  A.otpNext = () => { if ((ui.otp || '').length < 6) return; go('/name'); };
+  A.resend = () => { ui.rs = Date.now() + 42000; toast('Đã gửi lại mã', S.pendingEmail, { emoji: '✉️' }); refresh(); };
+  A.finishName = () => { const n = (ui.nm || '').trim(); if (n.length < 2) return; S.me.name = n; S.me.email = S.pendingEmail || 'ban@gmail.com'; S.authed = true; save(); stack = []; go('/home', 'tab'); setTimeout(() => toast('Chào ' + n + ' 👋', 'Bạn có 3 việc cần xem trong Hoạt động.', { emoji: '🙌', go: '/activity' }), 600); };
+  A.forgotNext = () => { const st = ui.step || 1; if (st < 3) { ui.step = st + 1; refresh(); } else { toast('Đã đổi mật khẩu', 'Đăng nhập bằng mật khẩu mới nhé.', { emoji: '🔒' }); back('/email'); } };
+  A.forgotBack = () => { ui.step = (ui.step || 2) - 1; refresh(); };
+  A.toggleMode = () => { ctx.mode = ctx.mode === 'nguoi' ? 'viec' : 'nguoi'; save(); if (cur.name === 'results') go('/results/' + cur.id + '?q=' + encodeURIComponent(cur.q.q || ''), 'replace'); else refresh(); };
+  A.search = () => {
+    const q = (ui.q || '').trim(); if (!q) { const i = document.getElementById('q'); if (i) i.focus(); return; }
+    const sid = matchService(q); ctx.q = q; save();
+    if (sid) go('/results/' + sid + '?q=' + encodeURIComponent(q));
+    else go('/ask?q=' + encodeURIComponent(q));
+  };
+  A.pickService = (sid) => { if (cur.name === 'search' || cur.name === 'home' || cur.name === 'ask') go('/results/' + sid + (cur.name === 'ask' ? '?q=' + encodeURIComponent(cur.q.q || '') : '')); };
+  A.openCatalog = (v) => { const ex = v === 'addSvc' ? (ui.draft || []).map(x => x.s) : []; ui.cq2 = ''; openSheet('catalog', { then: v, exclude: ex }); };
+  A.catPick = (sid) => {
+    const then = ui.sheet.then; ui.sheet = null;
+    if (then === 'pickService') { ui.sheet = null; go('/results/' + sid + '?q=' + encodeURIComponent(cur.q.q || CAT[sid].name)); }
+    else if (then === 'postSvc') { ui.ps = sid; refresh(); }
+    else if (then === 'addSvc') { const my = providers(sid)[0]; ui.draft.push({ s: sid, note: '', prices: [[my ? my.sv.prices[0][0] : 100000, my ? my.sv.prices[0][1] : 'lần']] }); refresh(); }
+  };
+  A.setWhen = (w) => { ctx.when = w; save(); refresh(); };
+  A.setPfSvc = (s) => { ui.pfSvc = s; refresh(); };
+  A.request = (v) => {
+    const [pid, sid] = v.split('|'); const p = person(pid); const sv = p.services.find(x => x.s === sid) || p.services[0];
+    const exist = S.convos.find(c => c.role === 'A' && c.pid === pid && ['sent', 'accepted', 'proposed', 'working', 'reported', 'billSent'].includes(c.st));
+    if (exist) { toast('Bạn đang có đơn với ' + p.name, 'Mở lại trò chuyện', { pid, go: '/chat/' + exist.id }); go('/chat/' + exist.id); return; }
+    const q = ctx.q && matchService(ctx.q) === sv.s ? cleanQ(ctx.q) : CAT[sv.s].name;
+    const when = ctx.when || 'Ngay bây giờ';
+    const c = { id: nid('c'), role: 'A', pid, s: sv.s, title: q.charAt(0).toUpperCase() + q.slice(1), desc: q, units: clone(sv.prices), ui: 0, qty: 1, when, place: AREA, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'sent', deadline: Date.now() + 15 * 60000, t: Date.now(), msgs: [] };
+    sys(c, 'Bạn đã gửi lời nhờ cho ' + p.name);
+    addMsg(c, 'me', `Mình cần ${q.toLowerCase()} ${when.toLowerCase()}, ${k(sv.prices[0][0])}/${sv.prices[0][1]} nhé. Bạn tới được không?`);
+    S.convos.unshift(c); save(); go('/chat/' + c.id);
+  };
+  A.findOther = (id) => { const c = convo(id); go('/results/' + c.s); };
+  A.reRequest = (id) => { const c = convo(id); go('/p/' + c.pid + '?s=' + c.s); };
+  A.togglePin = () => { ui.pinOpen = !ui.pinOpen; refresh(); };
+  A.say = (t) => sendText(t);
+  A.send = () => { const t = (ui.msg || '').trim(); if (!t) return; ui.msg = ''; sendText(t); };
+  function sendText(t) {
+    const c = convo(cur.id); if (!c) return;
+    addMsg(c, 'me', t); save(); refresh();
+    if (!['cancelled', 'declined', 'declinedMe', 'notChosen'].includes(c.st) && Math.random() < 0.85) {
+      const rep = ['Dạ ok bạn 👍', 'Ok, mình nắm rồi nhé.', 'Vâng, để mình xem ạ.', 'Được bạn ơi.'];
+      themSay(c, rep[c.msgs.length % rep.length], 2400);
+    }
+  }
+  A.quick = (id) => {
+    const c = convo(id); const s = status(c);
+    go('/chat/' + id);
+    setTimeout(() => {
+      if (s.act === 'Thanh toán') A.openPay(id);
+      else if (s.act === 'Đánh giá') go('/review/' + id);
+      else if (s.act === 'Chốt đơn') A.composeChot(id);
+      else if (s.act === 'Báo xong') A.report(id);
+      else if (s.act === 'Xem chốt đơn') { const e = document.getElementById('chot'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    }, 320);
+  };
+  // phía người nhờ
+  A.askCancel = (id) => { ui.reason = null; openSheet('cancel', { id }); };
+  A.setReason = (x) => { ui.reason = x; refresh(); };
+  A.doCancel = (id) => {
+    const c = convo(id); const before = ['sent', 'applied', 'incoming'].includes(c.st);
+    if (c.st === 'applied') { c.st = 'notChosen'; sys(c, 'Bạn đã rút lại'); }
+    else { c.st = 'cancelled'; c.reason = ui.reason || ''; if (!before && c.reason) S.cancels++; sys(c, 'Đơn đã hủy' + (ui.reason ? ' · ' + ui.reason : '')); }
+    ui.sheet = null; save(); refresh(); toast('Đã hủy', person(c.pid).name + ' đã được báo.', { emoji: '🛑' });
+  };
+  A.chotUnit = (v) => { const [id, j] = v.split('|'); const c = convo(id); c.ui = +j; c.qty = 1; save(); refresh(); };
+  A.chotQty = (v) => { const [id, d] = v.split('|'); const c = convo(id); c.qty = Math.min(20, Math.max(1, c.qty + +d)); save(); refresh(); };
+  A.agree = (id) => { const c = convo(id); c.st = 'working'; sys(c, 'Đã chốt đơn · ' + vnd(total(c)) + ' · địa chỉ đã gửi cho ' + person(c.pid).name); save(); refresh(); arm(c); };
+  A.openPay = (id) => openSheet('pay', { id });
+  A.copy = (v) => { try { navigator.clipboard.writeText(v); } catch (e) { } toast('Đã sao chép', v, { emoji: '📋', ms: 1600 }); };
+  A.sentBill = (id) => { const c = convo(id); ui.sheet = null; c.st = 'billSent'; addMsg(c, 'me', 'Mình chuyển rồi nhé, bạn kiểm tra giúp mình.'); addMsg(c, 'me', '', 'bill'); save(); refresh(); arm(c); };
+  A.paidCash = (id) => { const c = convo(id); ui.sheet = null; c.st = 'billSent'; addMsg(c, 'me', 'Mình đã trả tiền mặt ' + vnd(total(c)) + ' nhé.'); save(); refresh(); arm(c); };
+  A.issue = (id) => openSheet('issue', { id });
+  A.sendIssue = (v) => { const [id, x] = v.split('|'); const c = convo(id); ui.sheet = null; addMsg(c, 'me', 'Mình thấy có vấn đề: ' + x.toLowerCase() + '. Bạn xem lại giúp mình nhé.'); save(); refresh(); themSay(c, 'Dạ để mình xem lại ngay ạ, xin lỗi bạn.', 2600); };
+  A.review = (id) => go('/review/' + id);
+  A.setStars = (v) => { ui.stars = +v; refresh(); };
+  A.toggleTag = (t) => { ui.tags = ui.tags || []; ui.tags = ui.tags.includes(t) ? ui.tags.filter(x => x !== t) : ui.tags.concat(t); refresh(); };
+  A.sendReview = (id) => { const c = convo(id); c.reviewed = ui.stars; sys(c, 'Bạn đã đánh giá ' + '★'.repeat(ui.stars)); save(); toast('Cảm ơn bạn!', 'Đánh giá giúp mọi người chọn đúng người hơn.', { emoji: '⭐' }); go('/activity', 'tab'); };
+  // phía người làm
+  A.accept = (id) => { const c = convo(id); c.st = 'accepted'; sys(c, 'Bạn đã nhận lời nhờ'); save(); refresh(); };
+  A.decline = (id) => { const c = convo(id); c.st = 'declinedMe'; sys(c, 'Bạn đã từ chối'); save(); refresh(); };
+  A.undoDecline = (id) => { const c = convo(id); c.st = 'incoming'; c.msgs.pop(); save(); refresh(); };
+  A.withdraw = (id) => A.askCancel(id);
+  A.composeChot = (id) => { ui.cu = undefined; openSheet('compose', { id }); };
+  A.cUnit = (j) => { ui.cu = +j; ui.cq = 1; refresh(); };
+  A.cQty = (d) => { ui.cq = Math.min(20, Math.max(1, ui.cq + +d)); refresh(); };
+  A.sendChot = (id) => { const c = convo(id); c.units = clone(ui.units); c.ui = ui.cu; c.qty = ui.cq; c.st = 'proposed'; c.deadline = Date.now() + 15 * 60000; ui.sheet = null; addMsg(c, 'me', '', 'chot'); save(); refresh(); arm(c); };
+  A.report = (id) => { if (!S.me.bank) { openSheet('needBank', { id }); return; } reportDone(id); };
+  function reportDone(id) { const c = convo(id); c.st = 'reported'; sys(c, 'Bạn báo xong'); addMsg(c, 'me', '', 'pay'); save(); refresh(); arm(c); }
+  A.goBank = (id) => { ui.sheet = null; go('/bank?then=' + id); };
+  A.cash = (id) => openSheet('cash', { id });
+  A.cashDone = (id) => { const c = convo(id); ui.sheet = null; c.st = 'paid'; sys(c, 'Bạn đã nhận tiền mặt · đơn hoàn thành'); save(); refresh(); };
+  A.notYet = (id) => { const c = convo(id); addMsg(c, 'me', 'Mình chưa thấy tiền về, bạn kiểm tra lại giúp mình nhé.'); sys(c, 'Đã nhắc người nhờ kiểm tra lại'); save(); refresh(); themSay(c, 'Mình chuyển lúc nãy rồi, bạn đợi chút nhé, có khi ngân hàng chậm.', 3000); };
+  A.gotMoney = (id) => { const c = convo(id); c.st = 'paid'; sys(c, 'Bạn đã xác nhận nhận tiền · đơn hoàn thành'); save(); refresh(); };
+  A.apply = (jid) => {
+    const j = D.jobs.find(x => x.id === jid);
+    const my = S.me.services.find(x => x.s === j.s);
+    const c = { id: nid('c'), role: 'B', pid: j.by, jobId: j.id, s: j.s, title: j.title, desc: j.desc, units: my ? [[j.price, j.unit]].concat(my.prices.filter(p => p[1] !== j.unit)) : [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: j.place, addr: j.online ? 'Online' : 'Số 30, ' + j.place, st: 'applied', deadline: Date.now() + 15 * 60000, t: Date.now(), msgs: [] };
+    sys(c, 'Bạn đã bấm Để tôi'); addMsg(c, 'me', 'Mình nhận việc này, tới được trong ~10 phút ạ.');
+    S.convos.unshift(c); save(); go('/chat/' + c.id);
+  };
+  A.setF = (f) => { ui.f = f; refresh(); };
+  // đăng việc
+  A.postSvc = (s) => { ui.ps = s; refresh(); };
+  A.postWhen = (w) => { ui.pw = w; refresh(); };
+  A.postRad = (w) => { ui.pr = w; refresh(); };
+  A.postJob = () => {
+    const sid = ui.ps; if (!sid || !(ui.price >= 10000)) return;
+    const j = { id: nid('m'), s: sid, title: (ui.pt || '').trim() || CAT[sid].name, desc: ui.pd || '', price: ui.price, unit: 'lần', when: ui.pw, place: AREA, st: 'open', applicants: [], t: Date.now(), deadline: Date.now() + 15 * 60000 };
+    S.myJobs.unshift(j); save(); go('/myjob/' + j.id, 'replace');
+    toast('Đã đăng việc', 'Đang báo cho người quanh bạn…', { emoji: '📣' });
+  };
+  A.choose = (v) => {
+    const [jid, pid] = v.split('|'); const j = S.myJobs.find(x => x.id === jid); const p = person(pid);
+    const sv = p.services && p.services.find(x => x.s === j.s);
+    const c = { id: nid('c'), role: 'A', pid, s: j.s, title: j.title, desc: j.desc || j.title, units: sv ? clone(sv.prices) : [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: AREA, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'accepted', t: Date.now(), msgs: [] };
+    if (sv) { c.units.unshift([j.price, j.unit]); }
+    c.fromJob = true;
+    sys(c, 'Bạn đã chọn ' + p.name + ' cho việc bạn đăng'); addMsg(c, 'them', 'Cảm ơn bạn đã chọn mình! Mình gửi chốt đơn liền nhé.');
+    j.st = 'chosen'; j.convoId = c.id; S.convos.unshift(c); save(); go('/chat/' + c.id, 'replace');
+  };
+  A.cancelJob = (jid) => { const j = S.myJobs.find(x => x.id === jid); j.st = 'cancelled'; save(); toast('Đã hủy việc', j.title, { emoji: '🛑' }); back('/activity'); };
+  // cá nhân
+  A.toggleWorking = () => { S.me.working = !S.me.working; save(); refresh(); };
+  A.toggleVerified = () => { S.me.verifiedOnly = !S.me.verifiedOnly; save(); refresh(); };
+  A.history = () => { go('/activity', 'tab'); setTimeout(() => { ui.f = 'done'; refresh(); }, 50); };
+  A.logout = () => { S.authed = false; save(); stack = []; go('/welcome', 'tab'); };
+  A.reset = () => { if (!confirmReset()) return; const keep = { name: S.me.name, email: S.me.email }; S = fresh(); S.authed = true; S.me.name = keep.name; S.me.email = keep.email; ctx = S.ctx; armed.clear(); save(); toast('Đã đặt lại', 'Dữ liệu demo về như ban đầu.', { emoji: '🔄' }); go('/home', 'tab'); };
+  function confirmReset() { if (ui.resetAsk) return true; ui.resetAsk = true; toast('Bấm lần nữa để đặt lại', 'Mọi đơn bạn đã thử sẽ mất.', { emoji: '⚠️' }); setTimeout(() => { ui.resetAsk = false; }, 4000); return false; }
+  A.rmSvc = (i) => { ui.draft.splice(+i, 1); refresh(); };
+  A.addUnit = (i) => { const sv = ui.draft[+i]; const used = sv.prices.map(p => p[1]); sv.prices.push([0, UNITS.find(u => !used.includes(u))]); refresh(); };
+  A.rmUnit = (v) => { const [i, j] = v.split('|').map(Number); ui.draft[i].prices.splice(j, 1); refresh(); };
+  A.saveSvcs = () => { const d = ui.draft.map(sv => Object.assign({}, sv, { prices: sv.prices.filter(p => p[0] > 0) })).filter(sv => sv.prices.length); S.me.services = d; save(); toast('Đã lưu dịch vụ', d.length + ' dịch vụ đang nhận', { emoji: '✅' }); back('/me'); };
+  A.saveBank = (then) => {
+    S.me.bank = { bank: ui.bk, no: ui.bn.replace(/\s/g, ''), holder: upperNoMark(ui.bh) }; save();
+    if (then) { go('/chat/' + then, 'replace'); setTimeout(() => reportDone(then), 350); toast('Đã lưu tài khoản', 'Đã gửi thông tin thanh toán cho người nhờ.', { emoji: '✅' }); }
+    else { toast('Đã lưu tài khoản', S.me.bank.bank + ' ···· ' + S.me.bank.no.slice(-4), { emoji: '✅' }); back('/me'); }
+  };
+
+  /* ---------- sự kiện ---------- */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-back],[data-go],[data-a]'); if (!t || t.disabled) return;
+    if (t.dataset.back !== undefined) { e.preventDefault(); back(t.dataset.back); return; }
+    if (t.dataset.go) { e.preventDefault(); go(t.dataset.go); return; }
+    const fn = A[t.dataset.a]; if (fn) { e.preventDefault(); fn(t.dataset.v, t, e); }
+  });
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.money) { const n = +t.value.replace(/\D/g, '').slice(0, 9); ui[t.dataset.money] = n; t.value = n ? n.toLocaleString('vi-VN') : ''; refresh(); return; }
+    if (t.dataset.price) { const [i, j] = t.dataset.price.split('|').map(Number); const n = +t.value.replace(/\D/g, '').slice(0, 9); ui.draft[i].prices[j][0] = n; t.value = n ? n.toLocaleString('vi-VN') : ''; return; }
+    if (t.dataset.note) { ui.draft[+t.dataset.note].note = t.value; return; }
+    if (t.dataset.m) {
+      let v = t.type === 'checkbox' ? t.checked : t.value;
+      if (t.dataset.m === 'otp' || t.dataset.m === 'fo') { v = v.replace(/\D/g, '').slice(0, 6); t.value = v; }
+      ui[t.dataset.m] = v;
+      if (t.dataset.r !== undefined) refresh();
+      if (t.dataset.m === 'otp' && v.length === 6) setTimeout(A.otpNext, 250);
+    }
+  });
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.unit) { const [i, j] = t.dataset.unit.split('|').map(Number); ui.draft[i].prices[j][1] = t.value; }
+    else if (t.tagName === 'SELECT' && t.dataset.m) { ui[t.dataset.m] = t.value; refresh(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.dataset && e.target.dataset.enter) { e.preventDefault(); const fn = A[e.target.dataset.enter]; if (fn) fn(); }
+  });
+
+  /* ---------- khởi động ---------- */
+  if (!location.hash) location.replace('#' + (S.authed ? '/home' : '/welcome'));
+  stack = [location.hash.slice(1)];
+  render('fade');
+  window.__nhoti = { S: () => S, go };
+})();
