@@ -210,3 +210,7 @@ a{color:inherit}
 .sel select{padding-right:24px}
 .sel::after{content:'';position:absolute;right:16px;top:50%;width:8px;height:8px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateY(-70%) rotate(45deg);pointer-events:none}
 .qrbox{width:168px;height:168px;border-radius:16px;background:#fff;border:1px solid var(--line);padding:12px}
+
+/* Bước hiện tại trên thẻ lớn ở Hoạt động: nhấp nháy nhẹ để thấy việc đang chạy */
+.stepnow{animation:stepPulse 1.6s ease-in-out infinite}
+@keyframes stepPulse{0%,100%{opacity:1}50%{opacity:.45}}
