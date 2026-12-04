@@ -7,6 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
+  const VERSION = '1.5 · 04/12 · Hoạt động kiểu E, cập nhật trực tiếp';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -194,8 +195,9 @@
       const ms = +el.dataset.cd - Date.now();
       if (ms <= 0) { el.textContent = 'hết giờ'; return; }
       const m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000);
-      el.textContent = 'còn ' + m + ':' + String(s).padStart(2, '0');
+      el.textContent = (el.hasAttribute('data-short') ? '' : 'còn ') + m + ':' + String(s).padStart(2, '0');
     });
+    view.querySelectorAll('[data-ring]').forEach(el => { const c = +el.dataset.c; el.setAttribute('stroke-dashoffset', c * (1 - Math.max(0, Math.min(1, (+el.dataset.ring - Date.now()) / 900000)))); });
     view.querySelectorAll('[data-rs]').forEach(el => {
       const ms = +el.dataset.rs - Date.now();
       el.textContent = ms > 0 ? 'Gửi lại mã sau 0:' + String(Math.ceil(ms / 1000)).padStart(2, '0') : '';
@@ -529,23 +531,115 @@
 
   /* Hoạt động */
   SCR.activity = () => {
-    const f = ui.f || 'all';
-    const items = S.convos.map(c => ({ c, s: status(c), t: c.t })).concat(S.myJobs.filter(j => j.st === 'open').map(j => ({ j, s: { grp: j.applicants.length ? 'need' : 'wait', label: j.applicants.length ? j.applicants.length + ' người Để tôi' : 'Đang tìm người', act: j.applicants.length ? 'Chọn người' : '' }, t: j.t })));
-    items.sort((a, b) => b.t - a.t);
-    const cnt = g => items.filter(x => x.s.grp === g).length;
-    const shown = items.filter(x => f === 'all' || x.s.grp === f);
-    const fl = [['all', 'Tất cả'], ['need', 'Cần bạn'], ['wait', 'Đang chờ'], ['doing', 'Đang làm'], ['done', 'Xong']];
-    const roleIc = A => A ? ic('person', 12, { fill: '#121212', stroke: '#121212' }) : ic('bag', 12, { stroke: '#121212' });
-    const pillCls = g => g === 'need' ? 'lime' : g === 'doing' ? 'vio' : '';
-    const card = x => {
-      if (x.j) { const j = x.j; return `<div class="card row" data-go="/myjob/${j.id}" style="padding:14px;gap:12px;align-items:center;cursor:pointer">${svcIco(j.s, 52)}<span class="col grow gap4" style="min-width:0"><b class="ell" style="font-size:16px">${esc(CAT[j.s].name)}</b><span class="t-xs ell">Việc bạn đăng · ${esc(j.when)}</span><span class="row" style="gap:6px"><span class="pill ${pillCls(x.s.grp)}">${roleIc(true)} ${esc(x.s.label)}</span></span></span><span class="col" style="align-items:flex-end;gap:8px"><b style="font-size:16px">${k(j.price)}</b>${x.s.act ? `<span class="btn sm lime auto">${x.s.act}</span>` : ''}</span></div>`; }
-      const c = x.c; const p = person(c.pid);
-      return `<div class="card row" data-go="/chat/${c.id}" style="padding:14px;gap:12px;align-items:center;cursor:pointer;${x.s.grp === 'done' ? 'opacity:.75' : ''}">${av(c.pid, 52)}<span class="col grow gap4" style="min-width:0"><b class="ell" style="font-size:16px"><span class="emo">${CAT[c.s].icon}</span> ${esc(CAT[c.s].name)}</b><span class="row t-xs" style="gap:4px">${esc(p.name)}${p.verified ? vbadge(13) : ''}</span><span class="row"><span class="pill ${pillCls(x.s.grp)}" title="${c.role === 'A' ? 'Bạn nhờ' : 'Bạn làm'}">${roleIc(c.role === 'A')} ${esc(x.s.label)}</span></span></span><span class="col" style="align-items:flex-end;gap:8px"><b style="font-size:16px">${k(total(c))}</b>${x.s.act ? `<button class="btn sm ${x.s.grp === 'need' ? 'lime' : 'white'} auto" data-a="quick" data-v="${c.id}">${x.s.act}</button>` : ''}</span></div>`;
+    const role = ui.role || 'all';
+    const now = Date.now();
+    const items = S.convos.map(c => ({ c, s: status(c), t: c.t, A: c.role === 'A', dl: c.deadline || 0 }))
+      .concat(S.myJobs.filter(j => j.st === 'open').map(j => ({ j, A: true, t: j.t, dl: j.deadline || 0, s: { grp: j.applicants.length ? 'need' : 'wait', act: j.applicants.length ? 'Chọn người' : '' } })))
+      .filter(x => role === 'all' || (role === 'A') === x.A);
+    const need = items.filter(x => x.s.grp === 'need').sort((a, b) => ((a.dl > now ? a.dl : 9e15) - (b.dl > now ? b.dl : 9e15)) || b.t - a.t);
+    const live = items.filter(x => x.s.grp === 'wait' || x.s.grp === 'doing').sort((a, b) => b.t - a.t);
+    const done = items.filter(x => x.s.grp === 'done').sort((a, b) => b.t - a.t);
+    // biểu tượng dịch vụ kèm dấu vai trò ở góc: người = bạn nhờ, cặp = bạn làm
+    const icon = (sid, A, size) => `<span style="position:relative;flex-shrink:0">${svcIco(sid, size)}<span title="${A ? 'Bạn nhờ' : 'Bạn làm'}" style="position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:99px;border:2px solid #fff;background:${A ? 'var(--ink)' : 'var(--lime)'};display:flex;align-items:center;justify-content:center">${A ? ic('person', 11, { fill: '#fff', stroke: '#fff' }) : ic('bag', 11, { sw: 2.4 })}</span></span>`;
+    const title = x => esc(x.j ? x.j.title : x.c.title);
+    const price = x => k(x.j ? x.j.price : total(x.c));
+    const go = x => x.j ? `/myjob/${x.j.id}` : `/chat/${x.c.id}`;
+    const name = x => x.j ? 'Bạn đăng' : esc(person(x.c.pid).name);
+    // trạng thái ngắn, 2–3 chữ
+    const short = x => {
+      if (x.j) return x.j.applicants.length ? x.j.applicants.length + ' người nhận' : 'Đang tìm người';
+      const c = x.c;
+      const T = x.A ? { sent: 'Chờ trả lời', declined: 'Đã từ chối', accepted: 'Chờ chốt đơn', proposed: 'Đã gửi chốt đơn', working: 'Đang làm', reported: 'Đã báo xong', billSent: 'Chờ xác nhận', paid: c.reviewed ? 'Hoàn thành' : 'Chưa đánh giá', cancelled: 'Đã hủy' }
+        : { incoming: 'Lời nhờ mới', declinedMe: 'Bạn từ chối', applied: 'Chờ được chọn', notChosen: 'Không được chọn', accepted: 'Được chọn', proposed: 'Chờ đồng ý', working: 'Đang làm', reported: 'Chờ chuyển tiền', billSent: 'Đã chuyển tiền', paid: c.reviewed ? 'Hoàn thành' : 'Chưa đánh giá', cancelled: 'Đã hủy' };
+      return T[c.st] || '';
     };
+    const btn = x => {
+      if (x.j) return 'Chọn người';
+      const c = x.c;
+      return x.A ? { declined: 'Tìm khác', proposed: 'Chốt đơn', reported: 'Trả tiền', paid: 'Đánh giá' }[c.st] : { incoming: 'Trả lời', accepted: 'Chốt đơn', billSent: 'Nhận tiền', paid: 'Đánh giá' }[c.st];
+    };
+    const cd = x => x.dl > now && x.s.grp !== 'done' && (!x.c || ['sent', 'incoming', 'proposed', 'applied'].includes(x.c.st)) ? ` · <span class="row" style="display:inline-flex;gap:3px;vertical-align:-2px">${ic('clock', 12)}<span data-cd="${x.dl}" data-short></span></span>` : '';
+    const row = (x, i, kind) => {
+      const faded = kind === 'done';
+      const b = kind === 'need' ? btn(x) : '';
+      return `<div class="row" data-go="${go(x)}" style="gap:14px;padding:12px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--line);' : ''}${faded ? 'opacity:.55;' : ''}">${icon(x.j ? x.j.s : x.c.s, x.A, 40)}<span class="col grow" style="min-width:0;gap:2px"><b class="ell" style="font-size:15px">${title(x)}</b><span class="t-xs ell">${name(x)} · ${kind === 'need' ? price(x) : short(x)}${cd(x)}</span></span>${b ? (x.j ? `<span class="btn sm lime auto" style="height:36px;padding:0 14px">${b}</span>` : `<button class="btn sm lime auto" style="height:36px;padding:0 14px" data-a="quick" data-v="${x.c.id}">${b}</button>`) : `<span class="s" style="font-size:14px">${price(x)}</span>`}</div>`;
+    };
+    const head = (t, n, extra) => `<div class="row" style="margin:22px 4px 10px;gap:8px"><b style="font-size:18px">${t}</b>${n ? `<span class="t-sm s">${n}</span>` : ''}<span class="grow"></span>${extra || ''}</div>`;
+    const seg = [['all', 'Tất cả'], ['A', 'Tôi nhờ'], ['B', 'Tôi làm']];
+    let body = '';
+    const V = (cur && cur.q.v) || S.actV || 'e';
+    const sid = x => x.j ? x.j.s : x.c.s;
+    // Kiểu E: theo dõi trực tiếp – việc gấp nhất to ở trên, tiền +/− thay cho nhãn vai trò, vòng đếm ngược quanh biểu tượng
+    if (V === 'e' && items.length) {
+      const day = 86400000; const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+      const amt = x => x.j ? x.j.price : total(x.c);
+      const money = (x, size, faded) => `<b style="font-size:${size || 15}px;white-space:nowrap;color:${faded ? 'var(--mut)' : x.A ? 'var(--ink)' : '#4E7000'}">${x.A ? '−' : '+'}${k(amt(x))}</b>`;
+      const ring = (x, size) => {
+        const live = x.dl > now && (!x.c || ['sent', 'incoming', 'proposed', 'applied'].includes(x.c.st)) && x.s.grp !== 'done';
+        const R = size / 2 + 4, C = 2 * Math.PI * R, W = size + 12;
+        const ico = icon(sid(x), x.A, size);
+        if (!live) return `<span style="flex-shrink:0;padding:6px">${ico}</span>`;
+        return `<span style="position:relative;flex-shrink:0;width:${W}px;height:${W}px;display:flex;align-items:center;justify-content:center"><svg width="${W}" height="${W}" style="position:absolute;inset:0;transform:rotate(-90deg)"><circle cx="${W / 2}" cy="${W / 2}" r="${R}" fill="none" stroke="var(--line)" stroke-width="3"/><circle data-ring="${x.dl}" data-c="${C}" cx="${W / 2}" cy="${W / 2}" r="${R}" fill="none" stroke="var(--amber)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.min(1, (x.dl - now) / 900000))}"/></svg>${ico}</span>`;
+      };
+      const step = x => { if (x.j) return 0; return ({ proposed: 1, working: 2, reported: 3, billSent: 3, paid: 4 })[x.c.st] || 0; };
+      const say = x => {
+        if (x.j) return `<b>${x.j.applicants.length} người</b> muốn nhận việc bạn đăng`;
+        const c = x.c, n = `<b>${esc(person(c.pid).name)}</b>`, v = `<b>${vnd(total(c))}</b>`;
+        const T = x.A ? { sent: `Đã nhờ ${n}, đang chờ trả lời`, declined: `${n} đang bận, nhờ người khác nhé`, accepted: `${n} đã nhận, đang soạn chốt đơn`, proposed: `${n} gửi chốt đơn ${v}, chờ bạn đồng ý`, working: `${n} đang làm cho bạn`, reported: `${n} làm xong rồi, chuyển ${v} nhé`, billSent: `Đã chuyển tiền, chờ ${n} xác nhận`, paid: `Xong việc, đánh giá ${n} nhé` }
+          : { incoming: `${n} nhờ bạn, ${esc(c.when.toLowerCase())}, ${esc(c.place)}`, accepted: `${n} đã chọn bạn, gửi chốt đơn để bắt đầu`, proposed: `Chờ ${n} đồng ý chốt`, working: `Bạn đang làm cho ${n}`, reported: `Chờ ${n} chuyển ${v}`, billSent: `${n} báo đã chuyển ${v}, kiểm tra tài khoản nhé`, paid: `Xong việc, đánh giá ${n} nhé` };
+        return T[c.st] || short(x);
+      };
+      const steps = x => { const n = step(x); return `<div class="row" style="gap:6px;margin-top:14px">${['Nhờ', 'Chốt', 'Làm', 'Tiền'].map((l, i) => `<span class="col grow" style="gap:6px"><span class="${i === n ? 'stepnow' : ''}" style="height:5px;border-radius:9px;transition:background .6s ease;background:${i < n ? 'var(--ink)' : i === n ? 'var(--lime)' : 'var(--line)'}"></span><span style="font-size:12px;font-weight:${i === n ? 700 : 500};color:${i <= n ? 'var(--ink)' : 'var(--mut)'}">${l}</span></span>`).join('')}</div>`; };
+      const act = (x, cls, h) => { const b2 = btn(x); if (!b2) return ''; return x.j ? `<span class="btn ${cls}" style="height:${h}px">${b2}</span>` : `<button class="btn ${cls}" style="height:${h}px" data-a="quick" data-v="${x.c.id}">${b2}</button>`; };
+      const hero = need[0] || live.find(x => x.s.grp === 'doing') || live[0];
+      const rest = need.filter(x => x !== hero);
+      const waiting = live.filter(x => x !== hero);
+      const heroHtml = hero ? `<div class="card" data-go="${go(hero)}" style="margin-top:14px;padding:16px;cursor:pointer;box-shadow:0 8px 28px rgba(18,18,18,.08)${hero.s.grp === 'need' ? ';border:1.5px solid var(--lime)' : ''}">
+        <div class="row" style="gap:12px;align-items:flex-start">${ring(hero, 52)}<span class="col grow" style="min-width:0;gap:4px;padding-top:6px"><b style="font-size:18px;line-height:1.3">${title(hero)}</b><span class="row t-xs" style="gap:6px">${hero.dl > now && hero.s.grp !== 'done' && (!hero.c || ['sent', 'incoming', 'proposed', 'applied'].includes(hero.c.st)) ? `${ic('clock', 12)}<span data-cd="${hero.dl}"></span>` : esc(hero.c ? hero.c.when : hero.j.when)}</span></span><span style="padding-top:8px">${money(hero, 20)}</span></div>
+        <p style="margin:12px 0 0;font-size:15px;line-height:1.45">${say(hero)}</p>${steps(hero)}
+        ${hero.s.grp === 'need' ? `<div style="margin-top:14px">${act(hero, 'pri', 48)}</div>` : ''}</div>` : '';
+      const row = (x, i, kind) => `<div class="row" data-go="${go(x)}" style="gap:8px;padding:6px 8px 6px 4px;cursor:pointer;${i ? 'border-top:1px solid var(--line);' : ''}${kind === 'done' ? 'opacity:.6;' : ''}">${ring(x, 38)}<span class="col grow" style="min-width:0;gap:2px"><b class="ell" style="font-size:15px">${title(x)}</b><span class="t-xs ell">${name(x)} · ${kind === 'need' ? money(x, 12) : short(x)}</span></span>${kind === 'need' ? act(x, 'sm lime auto', 36).replace(/height:36px/, 'height:36px;padding:0 14px') : money(x, 15, kind === 'done')}</div>`;
+      const wk = items.filter(x => x.c && x.c.st === 'paid' && x.t > now - 7 * day);
+      const earn = wk.filter(x => !x.A).reduce((a, x) => a + amt(x), 0), spend = wk.filter(x => x.A).reduce((a, x) => a + amt(x), 0);
+      const grp = (arr) => { const g = {}; arr.forEach(x => { const l = x.t >= t0 ? 'Hôm nay' : x.t >= t0 - day ? 'Hôm qua' : 'Trước đó'; (g[l] = g[l] || []).push(x); }); return g; };
+      body = heroHtml;
+      if (rest.length) body += head('Cũng cần bạn', rest.length) + `<div class="card" style="overflow:hidden">${rest.map((x, i) => row(x, i, 'need')).join('')}</div>`;
+      if (waiting.length) body += head('Đang chờ người khác', waiting.length) + `<div class="card" style="overflow:hidden">${waiting.map((x, i) => row(x, i, 'live')).join('')}</div>`;
+      if (done.length) { body += head('Lịch sử', '', `<button class="link" data-a="toggleDone">${ui.showDone ? 'Ẩn' : 'Xem'}</button>`); if (ui.showDone) { const g = grp(done); body += Object.keys(g).map(l => `<p class="t-xs s" style="margin:4px 4px 6px">${l}</p><div class="card" style="overflow:hidden;margin-bottom:10px">${g[l].map((x, i) => row(x, i, 'done')).join('')}</div>`).join(''); } }
+      body = `<div class="row" style="gap:8px;margin-top:12px"><span class="pill" style="background:#EEF8D6;color:#4E7000;height:32px;padding:0 12px;font-size:13px">7 ngày · kiếm +${k(earn)}</span><span class="pill" style="height:32px;padding:0 12px;font-size:13px">chi −${k(spend)}</span></div>` + body;
+    }
+    else // Kiểu C: một danh sách, trạng thái là một nhãn màu ngắn, không có nút
+    if (V === 'c' && items.length) {
+      const all = need.concat(live);
+      const tag = x => {
+        const g = x.s.grp; const b2 = btn(x);
+        const st = g === 'need' ? (b2 || short(x)) : short(x);
+        const bg = g === 'need' ? 'var(--lime)' : g === 'doing' ? 'var(--vio)' : g === 'done' ? 'transparent' : 'var(--soft)';
+        return `<span style="flex-shrink:0;height:28px;padding:0 10px;border-radius:999px;background:${bg};font-size:12px;font-weight:700;display:flex;align-items:center;white-space:nowrap;${g === 'done' ? 'color:var(--mut);font-weight:600' : ''}">${st}</span>`;
+      };
+      const r2 = (x, i) => `<div class="row" data-go="${go(x)}" style="gap:12px;padding:12px 2px;cursor:pointer;${i ? 'border-top:1px solid var(--line);' : ''}${x.s.grp === 'done' ? 'opacity:.55;' : ''}">${icon(sid(x), x.A, 44)}<span class="col grow" style="min-width:0;gap:3px"><b class="ell" style="font-size:16px">${title(x)}</b><span class="t-xs ell">${name(x)} · ${price(x)}${cd(x)}</span></span>${tag(x)}</div>`;
+      body = `<div class="col" style="margin-top:8px">${all.map(r2).join('')}</div>` + (done.length ? `<button class="row link" data-a="toggleDone" style="margin:14px 2px 6px;gap:6px;text-decoration:none;color:var(--mut)">${ic(ui.showDone ? 'chevU' : 'chevD', 16)} ${done.length} việc đã xong</button>${ui.showDone ? done.map((x, i) => r2(x, i)).join('') : ''}` : '');
+    }
+    // Kiểu D: thanh tiến độ 4 bước thay cho chữ trạng thái
+    else if (V === 'd' && items.length) {
+      const step = x => { if (x.j) return 0; const st = x.c.st; return ({ proposed: 1, working: 2, reported: 3, billSent: 3, paid: 4 })[st] || 0; };
+      const bad = x => x.c && ['declined', 'declinedMe', 'cancelled', 'notChosen'].includes(x.c.st);
+      const bar = x => { const n = step(x); return `<span class="row" style="gap:3px;flex-shrink:0">${[1, 2, 3, 4].map(i => `<span style="width:16px;height:5px;border-radius:9px;background:${bad(x) ? '#D4D2CA' : i <= n ? 'var(--ink)' : i === n + 1 && x.s.grp !== 'done' ? 'var(--lime)' : 'var(--line)'}"></span>`).join('')}</span>`; };
+      const r3 = (x, i, kind) => { const b2 = kind === 'need' ? btn(x) : ''; return `<div class="row" data-go="${go(x)}" style="gap:12px;padding:12px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--line);' : ''}${kind === 'done' ? 'opacity:.55;' : ''}">${icon(sid(x), x.A, 40)}<span class="col grow" style="min-width:0;gap:5px"><span class="row" style="gap:8px"><b class="ell grow" style="font-size:15px">${title(x)}</b>${b2 ? '' : `<b style="font-size:14px">${price(x)}</b>`}</span><span class="row t-xs" style="gap:8px;min-width:0">${bar(x)}<span class="ell">${short(x)}${cd(x)}</span></span></span>${b2 ? (x.j ? `<span class="btn sm lime auto" style="height:36px;padding:0 14px">${b2}</span>` : `<button class="btn sm lime auto" style="height:36px;padding:0 14px" data-a="quick" data-v="${x.c.id}">${b2}</button>`) : ''}</div>`; };
+      if (need.length) body += `<div class="row" style="margin:16px 4px 10px;gap:8px"><b style="font-size:18px">Cần bạn</b><span class="pill lime" style="height:22px">${need.length}</span></div><div class="card" style="overflow:hidden">${need.map((x, i) => r3(x, i, 'need')).join('')}</div>`;
+      if (live.length) body += head('Đang diễn ra', live.length) + `<div class="card" style="overflow:hidden">${live.map((x, i) => r3(x, i, 'live')).join('')}</div>`;
+      if (done.length) body += head('Đã xong', done.length, `<button class="link" data-a="toggleDone">${ui.showDone ? 'Ẩn' : 'Xem'}</button>`) + (ui.showDone ? `<div class="card" style="overflow:hidden">${done.map((x, i) => r3(x, i, 'done')).join('')}</div>` : '');
+      body += `<div class="row t-xs" style="gap:6px;margin:14px 4px 0;flex-wrap:wrap">${[1, 2, 3, 4].map(i => `<span style="width:16px;height:5px;border-radius:9px;background:var(--ink)"></span>`).slice(0, 0).join('')}4 vạch: Nhờ → Chốt đơn → Làm → Trả tiền</div>`;
+    } else {
+    if (need.length) body += `<div class="row" style="margin:16px 4px 10px;gap:8px"><b style="font-size:18px">Cần bạn</b><span class="pill lime" style="height:22px">${need.length}</span></div><div class="card" style="overflow:hidden;border:1.5px solid var(--lime)">${need.map((x, i) => row(x, i, 'need')).join('')}</div>`;
+    if (live.length) body += head('Đang diễn ra', live.length) + `<div class="card" style="overflow:hidden">${live.map((x, i) => row(x, i, 'live')).join('')}</div>`;
+    if (done.length) body += head('Đã xong', done.length, `<button class="link" data-a="toggleDone">${ui.showDone ? 'Ẩn' : 'Xem'}</button>`) + (ui.showDone ? `<div class="card" style="overflow:hidden">${done.map((x, i) => row(x, i, 'done')).join('')}</div>` : '');
+    }
+    if (!items.length) body = `<div class="empty">${ic('clip', 40)}<b>Chưa có gì ở đây</b><span class="t-sm">${role === 'B' ? 'Việc bạn nhận làm sẽ hiện ở đây.' : role === 'A' ? 'Việc bạn nhờ người khác sẽ hiện ở đây.' : 'Việc bạn nhờ và việc bạn nhận sẽ hiện ở đây.'}</span></div>`;
+    else if (!need.length) body = `<div class="row" style="margin-top:16px;gap:10px;padding:12px 14px;border-radius:16px;background:#F6FCE3"><span class="dot"></span><span style="font-size:14px;font-weight:600">Không có gì cần bạn lúc này</span></div>` + body;
     return `<div class="top" style="padding-top:calc(var(--st) + 16px)"><h1 class="h-xl grow">Hoạt động</h1><button class="ib" data-a="soon" data-v="Tìm trong hoạt động" aria-label="Tìm">${ic('search')}</button></div>
-      <div class="hs" style="padding-top:14px;padding-bottom:4px;flex-shrink:0">${fl.map(([id, l]) => `<button class="chip${f === id ? ' on' : ''}" data-a="setF" data-v="${id}" style="height:40px">${l}${id !== 'all' && cnt(id) ? ` <span style="min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:${f === id ? 'var(--lime)' : 'var(--soft)'};color:var(--ink);font-size:12px;display:inline-flex;align-items:center;justify-content:center">${cnt(id)}</span>` : ''}</button>`).join('')}</div>
-      <div class="row t-xs pad" style="gap:14px;padding-top:6px;flex-shrink:0"><span class="row" style="gap:4px">${roleIc(true)} Bạn nhờ</span><span class="row" style="gap:4px">${roleIc(false)} Bạn làm</span></div>
-      <div class="body pad" style="padding-top:10px;padding-bottom:12px"><div class="col gap12">${shown.length ? shown.map(card).join('') : `<div class="empty">${ic('clip', 40)}<b>Chưa có gì ở đây</b><span class="t-sm">Việc bạn nhờ và việc bạn nhận sẽ hiện ở đây.</span></div>`}</div></div>
+      ${V === 'e' ? '' : `<div class="pad" style="padding-top:14px;flex-shrink:0"><div class="seg">${seg.map(([id, l]) => `<button class="${role === id ? 'on' : ''}" data-a="setRole" data-v="${id}">${id === 'A' ? ic('person', 14, { fill: 'currentColor', style: 'vertical-align:-2px;margin-right:6px' }) : id === 'B' ? ic('bag', 14, { style: 'vertical-align:-2px;margin-right:6px' }) : ''}${l}</button>`).join('')}</div></div>`}
+      <div class="body pad" style="padding-bottom:16px">${body}</div>
       ${tabbar('activity')}`;
   };
 
@@ -668,7 +762,7 @@
       ${li('crown', 'Gói trả phí', '<span class="btn sm out auto" style="height:36px">Nâng cấp</span>', 'data-a="soon" data-v="Gói trả phí"')}
       ${li('check', 'Chỉ nhận việc từ người đã xác minh', `<span class="sw${me.verifiedOnly ? ' on' : ''}"></span>`, 'data-a="toggleVerified"')}
       ${li('history', 'Lịch sử việc', ic('chevR', 16), 'data-a="history"')}</div>
-      <div class="card list mt12" style="overflow:hidden">${li('info', 'Về bản demo này', ic('chevR', 16), 'data-a="openSheetBtn" data-v="about"')}${li('refresh', 'Đặt lại dữ liệu demo', '', 'data-a="reset"')}${li('logout', 'Đăng xuất', '', 'data-a="logout"')}</div></div>
+      <div class="card list mt12" style="overflow:hidden">${li('info', 'Về bản demo này', ic('chevR', 16), 'data-a="openSheetBtn" data-v="about"')}${li('refresh', 'Đặt lại dữ liệu demo', '', 'data-a="reset"')}${li('logout', 'Đăng xuất', '', 'data-a="logout"')}</div><p class="t-xs center mt16">Bản demo ${VERSION}</p></div>
       ${tabbar('me')}`;
   };
 
@@ -885,6 +979,8 @@
     S.convos.unshift(c); save(); go('/chat/' + c.id);
   };
   A.setF = (f) => { ui.f = f; refresh(); };
+  A.setRole = (r) => { ui.role = r; refresh(); };
+  A.toggleDone = () => { ui.showDone = !ui.showDone; refresh(); };
   // đăng việc
   A.postSvc = (s) => { ui.ps = s; refresh(); };
   A.postWhen = (w) => { ui.pw = w; refresh(); };
@@ -908,7 +1004,7 @@
   // cá nhân
   A.toggleWorking = () => { S.me.working = !S.me.working; save(); refresh(); };
   A.toggleVerified = () => { S.me.verifiedOnly = !S.me.verifiedOnly; save(); refresh(); };
-  A.history = () => { go('/activity', 'tab'); setTimeout(() => { ui.f = 'done'; refresh(); }, 50); };
+  A.history = () => { go('/activity', 'tab'); setTimeout(() => { ui.showDone = true; refresh(); const b = view.querySelector('.body'); if (b) b.scrollTop = b.scrollHeight; }, 50); };
   A.logout = () => { S.authed = false; save(); stack = []; go('/welcome', 'tab'); };
   A.reset = () => { if (!confirmReset()) return; const keep = { name: S.me.name, email: S.me.email }; S = fresh(); S.authed = true; S.me.name = keep.name; S.me.email = keep.email; ctx = S.ctx; armed.clear(); save(); toast('Đã đặt lại', 'Dữ liệu demo về như ban đầu.', { emoji: '🔄' }); go('/home', 'tab'); };
   function confirmReset() { if (ui.resetAsk) return true; ui.resetAsk = true; toast('Bấm lần nữa để đặt lại', 'Mọi đơn bạn đã thử sẽ mất.', { emoji: '⚠️' }); setTimeout(() => { ui.resetAsk = false; }, 4000); return false; }
