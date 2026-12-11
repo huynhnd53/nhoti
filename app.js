@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.5 · 04/12 · Hoạt động kiểu E, cập nhật trực tiếp';
+  const VERSION = '1.6 · 11/12 · Sửa huy hiệu vai trò trên màn Hoạt động';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -540,7 +540,7 @@
     const live = items.filter(x => x.s.grp === 'wait' || x.s.grp === 'doing').sort((a, b) => b.t - a.t);
     const done = items.filter(x => x.s.grp === 'done').sort((a, b) => b.t - a.t);
     // biểu tượng dịch vụ kèm dấu vai trò ở góc: người = bạn nhờ, cặp = bạn làm
-    const icon = (sid, A, size) => `<span style="position:relative;flex-shrink:0">${svcIco(sid, size)}<span title="${A ? 'Bạn nhờ' : 'Bạn làm'}" style="position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:99px;border:2px solid #fff;background:${A ? 'var(--ink)' : 'var(--lime)'};display:flex;align-items:center;justify-content:center">${A ? ic('person', 11, { fill: '#fff', stroke: '#fff' }) : ic('bag', 11, { sw: 2.4 })}</span></span>`;
+    const icon = (sid, A, size) => `<span style="position:relative;display:flex;flex-shrink:0">${svcIco(sid, size)}<span title="${A ? 'Bạn nhờ' : 'Bạn làm'}" style="position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:99px;border:2px solid #fff;background:${A ? 'var(--ink)' : 'var(--lime)'};display:flex;align-items:center;justify-content:center">${A ? ic('person', 11, { fill: '#fff', stroke: '#fff' }) : ic('bag', 11, { sw: 2.4 })}</span></span>`;
     const title = x => esc(x.j ? x.j.title : x.c.title);
     const price = x => k(x.j ? x.j.price : total(x.c));
     const go = x => x.j ? `/myjob/${x.j.id}` : `/chat/${x.c.id}`;
