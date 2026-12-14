@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.9 · 14/12 · Trang web công khai';
+  const VERSION = '1.9.1 · 15/12 · Web rút gọn';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 

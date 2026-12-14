@@ -124,5 +124,21 @@ window.NHOTI_DATA = (function () {
 
   const banks = ['Vietcombank', 'Techcombank', 'MB Bank', 'VPBank', 'ACB', 'BIDV', 'VietinBank', 'TPBank', 'Sacombank', 'MoMo (ví)'];
 
+
+  // Thông tin hiển thị trên trang web công khai: dòng nổi bật, khu vực, mạng xã hội
+  const modes = { daykem: 'both', dichtl: 'on', thietke: 'on' };
+  catalog.forEach(c => { c.mode = modes[c.id] || 'off'; });
+  const web = {
+    b1: { tag: 'Có xe ba gác, tới trong 15 phút', area: 'Cầu Giấy, Hà Nội', radius: 5, social: { facebook: 'minhtuan.khiengvac', zalo: '09•• ••• 567', tiktok: '@minhtuan.xeba' } },
+    b2: { tag: 'Sinh viên nhanh, cẩn thận', area: 'Cầu Giấy, Hà Nội', radius: 4, social: { facebook: 'quocbao.sv', instagram: 'quocbao.sv' } },
+    b3: { tag: 'Việc nhà, giặt ủi, trông bé buổi tối', area: 'Cầu Giấy, Nam Từ Liêm', radius: 5, social: { facebook: 'thuha.giupviec', zalo: '09•• ••• 678' } },
+    b4: { tag: '5 năm giúp việc nhà theo giờ', area: 'Cầu Giấy, Hà Nội', radius: 6, social: { facebook: 'lananh.donnha', zalo: '09•• ••• 789' } },
+    b5: { tag: 'Thợ điện nước và sửa điện thoại, tới trong 30 phút', area: 'Cầu Giấy, Đống Đa', radius: 7, social: { facebook: 'duchuy.suachua', tiktok: '@duchuy.suadien', zalo: '09•• ••• 890' } },
+    b6: { tag: 'Chạy xe cả ngày, đi chợ và giao hàng trong quận', area: 'Cầu Giấy, Hà Nội', radius: 5, social: { zalo: '09•• ••• 901' } },
+    b7: { tag: 'Thiết kế gấp trong ngày', area: 'Hà Nội và online', radius: 0, social: { instagram: 'ngoctram.design', facebook: 'ngoctram.design', web: 'ngoctram.design' } },
+    b8: { tag: 'Cô giáo mầm non, trông bé và dạy kèm cấp 1', area: 'Cầu Giấy, Hà Nội', radius: 4, social: { facebook: 'thaovy.mamnon', instagram: 'thaovy.teacher' } },
+    b9: { tag: 'Cứu hộ xe lưu động 24/7', area: 'Cầu Giấy và các quận lân cận', radius: 10, social: { facebook: 'vankhoa.cuuhoxe', zalo: '09•• ••• 012', tiktok: '@vankhoa.cuuho' } }
+  };
+  Object.keys(web).forEach(id => { if (people[id]) Object.assign(people[id], web[id]); });
   return { catalog, people, reviews, jobs, banks };
 })();

@@ -40,7 +40,7 @@ Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**.
 - **Chưa thấy tiền (bạn đi làm)**: đơn Mua hộ của Anh Long → Chưa thấy tiền → Tua nhanh 15 phút → có Nhắn người nhờ / Khiếu nại / Đã nhận tiền.
 - **Chưa thấy tiền (bạn đi nhờ)**: đơn Khiêng tủ của **Quốc Bảo** → Thanh toán → gửi bill → anh ấy báo chưa thấy tiền → Gửi lại bill.
 - **Báo cáo và chặn**: trong chat bấm nút ba chấm → Báo cáo (chọn lý do, có thể chặn luôn) hoặc Chặn. Người bị chặn biến mất khỏi Hoạt động và kết quả tìm. Bỏ chặn ở Cá nhân → Người đã chặn.
-- **Trang web công khai**: mở `web.html` (link: .../nhoti/web.html). Gõ tìm, lọc theo dịch vụ, bấm một người để xem hồ sơ (`web.html#/u/minhtuan`). Điền yêu cầu → **Nhờ ngay** → chưa đăng nhập thì được mời đăng nhập, xong app tự gửi lời nhờ đã điền; đã đăng nhập thì mở thẳng app. Tab *Việc đang cần người* có nút Để tôi tương tự.
+- **Trang web công khai**: mở `web.html` (link: .../nhoti/web.html). Trang chủ chỉ có ảnh, tên, dòng nổi bật. Gõ tìm, lọc theo dịch vụ, bấm một người để xem chi tiết (giới thiệu, việc nhận và giá, khu vực, tại chỗ hay online, mạng xã hội) (`web.html#/u/minhtuan`). Điền yêu cầu → **Nhờ ngay** → chưa đăng nhập thì được mời đăng nhập, xong app tự gửi lời nhờ đã điền; đã đăng nhập thì mở thẳng app. 
 - **Ngôn ngữ và khu vực**: màn chào có nút đổi Tiếng Việt / English. Cá nhân → Ngôn ngữ và khu vực để chọn thêm khu vực: Việt Nam (đ, km, VietQR/ngân hàng) hoặc United States (USD, dặm, Zelle/Venmo/Cash App/PayPal). Tiền mặt luôn có. Giá quy đổi tạm (5.000đ ≈ 1$), địa điểm mẫu vẫn ở Hà Nội.
 - **Cá nhân**: bật/tắt Nhận việc, sửa dịch vụ nhiều đơn vị giá, tài khoản nhận tiền, đặt lại dữ liệu demo.
 

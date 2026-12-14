@@ -97,26 +97,10 @@
   }
   function filtered() {
     let L = workers(); const q = W.q.trim();
-    if (q) { const ms = matchSvcs(q) || []; const nq = norm(q).trim(); L = L.filter(({ p }) => ms.some(s => p.services.some(x => x.s === s)) || norm(p.name).includes(nq) || norm(p.intro).includes(nq)); }
+    if (q) { const ms = matchSvcs(q) || []; const nq = norm(q).trim(); L = L.filter(({ p }) => ms.some(s => p.services.some(x => x.s === s)) || norm(p.name).includes(nq) || norm(p.intro).includes(nq) || norm(p.tag).includes(nq)); }
     if (W.svc) L = L.filter(({ p }) => p.services.some(x => x.s === W.svc));
-    if (W.ready) L = L.filter(({ p }) => p.status === 'ready');
-    if (W.verified) L = L.filter(({ p }) => p.verified);
-    const ms = W.q.trim() ? (matchSvcs(W.q) || []) : [];
-    const sid = W.svc || (ms.length === 1 ? ms[0] : '');
-    const price = x => minPrice(x.p, sid && x.p.services.some(s => s.s === sid) ? sid : '');
-    L.forEach(x => { x.sid = sid && x.p.services.some(s => s.s === sid) ? sid : ''; });
     const rd = x => x.p.status === 'ready' ? 0 : 1;
-    if (W.sort === 'price') L.sort((a, b) => price(a) - price(b));
-    else if (W.sort === 'star') L.sort((a, b) => b.p.star - a.p.star || b.p.reviews - a.p.reviews);
-    else if (W.sort === 'near') L.sort((a, b) => a.p.dist - b.p.dist);
-    else L.sort((a, b) => rd(a) - rd(b) || (b.p.premium ? 1 : 0) - (a.p.premium ? 1 : 0) || b.p.reviews - a.p.reviews);
-    return L;
-  }
-  function jobsList() {
-    let L = D.jobs.filter(j => !blocked().includes(j.by));
-    if (W.svc) L = L.filter(j => j.s === W.svc);
-    const q = W.q.trim(); if (q) { const ms = matchSvcs(q) || []; const nq = norm(q).trim(); L = L.filter(j => ms.includes(j.s) || norm(j.title).includes(nq)); }
-    return L;
+    return L.sort((a, b) => rd(a) - rd(b) || (b.p.premium ? 1 : 0) - (a.p.premium ? 1 : 0) || b.p.reviews - a.p.reviews);
   }
 
   /* ---------- khung chung ---------- */
@@ -137,53 +121,28 @@
   }
 
   /* ---------- Explore ---------- */
-  function workerCard({ id, p, sid }) {
-    const sv = sid ? p.services.find(x => x.s === sid) : null;
-    const chips = (sv ? [sv].concat(p.services.filter(x => x !== sv)) : p.services).slice(0, 3);
-    const more = p.services.length - chips.length;
-    const price = minPrice(p, sid);
-    const main = CAT[(sv || p.services[0]).s];
-    return `<a class="wc" href="#/u/${slugOf(id)}${sid ? '?s=' + sid : ''}">
-      <div class="wc-cover" style="background:linear-gradient(180deg,rgba(18,18,18,0) 60%,rgba(18,18,18,.14)),${p.color}"><span class="wc-ini">${esc(lastWord(p.name).charAt(0))}</span><span class="wc-st">${statusPill(p)}</span><span class="wc-ic emo">${main.icon}</span></div>
+  function workerCard({ id, p }) {
+    return `<a class="wc" href="#/u/${slugOf(id)}">
+      <div class="wc-cover" style="background:${p.color}"><span class="wc-ini">${esc(lastWord(p.name).charAt(0))}</span><span class="wc-st">${statusPill(p)}</span></div>
       <div class="wc-body"><div class="row gap6"><b class="wc-name">${esc(p.name)}</b>${p.verified ? vbadge(16) : ''}${p.premium ? prem(16) : ''}</div>
-        <div class="row gap6 t-sm">${starIc(13)}<b>${star(p.star)}</b><span class="mut">· ${p.reviews} đánh giá · ${km(p.dist)}</span></div>
-        ${sv && sv.note ? `<p class="wc-note">${esc(sv.note)}</p>` : `<p class="wc-note">${esc(p.intro)}</p>`}
-        <div class="chips">${chips.map(x => `<span class="chip s"><span class="emo">${CAT[x.s].icon}</span>${esc(CAT[x.s].name)}</span>`).join('')}${more > 0 ? `<span class="chip s mut">+${more}</span>` : ''}</div>
-        <div class="wc-foot"><span class="price"><small>từ</small>${k(price)}</span><span class="wc-go">Xem hồ sơ ${ic('arrow', 16)}</span></div></div></a>`;
-  }
-  function jobCard(j) {
-    const by = PEOPLE[j.by];
-    return `<div class="jc"><div class="row gap12" style="align-items:flex-start"><span class="ico emo">${CAT[j.s].icon}</span><div class="col grow gap4"><b class="jc-t">${esc(j.title)}</b><span class="t-sm mut">${j.urgent ? '⚡ ' : ''}${esc(j.when)} · ${esc(j.place)}${j.online ? '' : ' · ' + km(j.dist)}</span></div><span class="price">${k(j.price)}<small style="margin-left:3px">/ ${esc(j.unit)}</small></span></div>
-      <p class="t-sm" style="margin:10px 0 12px">${esc(j.desc)}</p>
-      <div class="row gap8">${avatar(j.by, 28)}<span class="t-sm grow">${esc(by.name)}${by.verified ? ' ' + vbadge(14) : ''} <span class="mut">· ${j.applicants} người đã bấm Để tôi</span></span><button class="btn lime sm" style="width:auto" data-a="job" data-v="${j.id}">Để tôi</button></div></div>`;
-  }
-  function listHtml() {
-    if (W.tab === 'jobs') {
-      const L = jobsList();
-      return L.length ? `<div class="jgrid">${L.map(jobCard).join('')}</div>` : emptyHtml('Chưa có việc nào ở mục này', 'Đăng nhập app để xem việc mới ngay khi có.');
-    }
-    const L = filtered();
-    return L.length ? `<div class="grid">${L.map(workerCard).join('')}</div>` : emptyHtml('Chưa có ai khớp bộ lọc này', 'Thử bỏ bớt bộ lọc, hoặc đăng việc trong app để người làm tìm đến bạn.');
+        <p class="wc-note">${esc(p.tag)}</p>
+        <div class="row gap6 t-sm">${starIc(13)}<b>${star(p.star)}</b><span class="mut">· ${p.reviews} đánh giá</span></div></div></a>`;
   }
   const emptyHtml = (t, s) => `<div class="empty"><span class="emo" style="font-size:36px">🔍</span><b>${t}</b><span class="mut">${s}</span><a class="btn pri sm" style="width:auto" href="index.html#/welcome">Đăng việc trong app</a></div>`;
-  function countLine() { return W.tab === 'jobs' ? jobsList().length : filtered().length; }
+  function listHtml() {
+    const L = filtered();
+    return L.length ? `<div class="grid">${L.map(workerCard).join('')}</div>` : emptyHtml('Chưa có ai khớp tìm kiếm này', 'Thử từ khác, hoặc đăng việc trong app để người làm tìm đến bạn.');
+  }
   function pageExplore() {
-    const nP = workers().length, nJ = D.jobs.filter(j => !blocked().includes(j.by)).length;
     document.title = isEN() ? 'Explore · Nhờ Tí' : 'Khám phá · Nhờ Tí';
     return `${header()}<main>
       <section class="hero"><div class="wrap">
         <h1>Việc nhỏ,<br>có người <mark>ngay</mark>.</h1>
-        <p class="hero-sub">Xem người làm quanh bạn, bấm Nhờ là có người tới. Hoặc nhận việc nhỏ gần nhà để kiếm thêm.</p>
+        <p class="hero-sub">Xem người làm quanh bạn, bấm vào để xem chi tiết và gửi lời nhờ.</p>
         <form class="sbar" data-form="search" role="search"><span class="sbar-ic">${ic('search', 20)}</span><input id="q" type="search" autocomplete="off" placeholder="Gõ việc cần thuê, vd: khiêng tủ" value="${esc(W.q)}" aria-label="Tìm"><button class="btn pri" type="submit" style="width:auto">Tìm</button></form>
       </div></section>
       <section class="wrap"><div class="cats" role="tablist">${[{ id: '', name: 'Tất cả', icon: '✨' }].concat(D.catalog).map(c => `<button class="cat${W.svc === c.id ? ' on' : ''}" data-a="svc" data-v="${c.id}"><span class="emo">${c.icon}</span>${esc(c.name)}</button>`).join('')}</div>
-        <div class="bar"><div class="tabs"><button class="${W.tab === 'people' ? 'on' : ''}" data-a="tab" data-v="people">Người làm <i>${nP}</i></button><button class="${W.tab === 'jobs' ? 'on' : ''}" data-a="tab" data-v="jobs">Việc đang cần người <i>${nJ}</i></button></div>
-          <span class="grow"></span>
-          ${W.tab === 'people' ? `<label class="tg${W.ready ? ' on' : ''}"><input type="checkbox" data-a="ready" ${W.ready ? 'checked' : ''}><span class="sw"></span>Đang rảnh</label><label class="tg${W.verified ? ' on' : ''}"><input type="checkbox" data-a="verified" ${W.verified ? 'checked' : ''}><span class="sw"></span>Đã xác minh</label>
-          <select data-a="sort" aria-label="Sắp xếp"><option value="fit"${W.sort === 'fit' ? ' selected' : ''}>Phù hợp nhất</option><option value="near"${W.sort === 'near' ? ' selected' : ''}>Gần nhất</option><option value="price"${W.sort === 'price' ? ' selected' : ''}>Giá thấp nhất</option><option value="star"${W.sort === 'star' ? ' selected' : ''}>Đánh giá cao</option></select>` : ''}
-        </div>
-        <p class="t-sm mut" id="cnt" style="margin:4px 0 14px">${countLine()} ${W.tab === 'jobs' ? 'việc' : 'người'} quanh Dịch Vọng Hậu</p>
-        <div id="list">${listHtml()}</div></section></main>${footer()}`;
+        <div id="list" style="margin-top:14px">${listHtml()}</div></section></main>${footer()}`;
   }
 
   /* ---------- Hồ sơ công khai ---------- */
@@ -195,11 +154,19 @@
     const url = 'nhoti.vn/' + slug;
     document.title = p.name + ' · Nhờ Tí';
     const ready = p.status === 'ready';
+    const MODE = { off: ['Tại chỗ', 'pin'], on: ['Online', 'globe'], both: ['Tại chỗ và online', 'globe'] };
+    const SOC = { facebook: ['Facebook', 'f', 'facebook.com/'], instagram: ['Instagram', 'ig', 'instagram.com/'], tiktok: ['TikTok', 'tt', 'tiktok.com/'], zalo: ['Zalo', 'Z', ''], web: ['Website', 'www', ''] };
+    const soc = Object.entries(p.social || {});
+    const hasOn = p.services.some(x => CAT[x.s].mode !== 'off'), hasOff = p.services.some(x => CAT[x.s].mode !== 'on');
     const left = `<div class="pf-main">
-      <div class="card pad"><div class="stats"><div><b>${starIc(16)} ${star(p.star)}</b><span class="t-xs mut">${p.reviews} đánh giá</span></div><div><b>${p.connects}</b><span class="t-xs mut">kết nối</span></div><div><b>${p.reply}</b><span class="t-xs mut">phản hồi</span></div><div><b>${km(p.dist)}</b><span class="t-xs mut">cách bạn</span></div></div></div>
       <div class="card pad"><h3>Giới thiệu</h3><p class="body-t">${esc(p.intro)}</p></div>
-      <div class="card"><h3 style="padding:20px 20px 6px">Dịch vụ của ${esc(p.name)} · ${p.services.length}</h3>${p.services.map(x => `<button class="svc${x.s === sid ? ' on' : ''}" data-a="pfsvc" data-v="${x.s}"><span class="ico emo">${CAT[x.s].icon}</span><span class="col grow" style="text-align:left"><b>${esc(CAT[x.s].name)}</b>${x.note ? `<span class="t-sm mut">${esc(x.note)}</span>` : ''}</span><span class="col" style="align-items:flex-end;gap:2px">${x.prices.map(y => `<span class="b">${k(y[0])}<span class="mut" style="font-weight:500"> / ${esc(y[1])}</span></span>`).join('')}</span></button>`).join('')}</div>
-      <div class="card pad"><div class="row"><h3 class="grow">Nhận xét</h3><span class="row gap6 t-sm">${starIc(14)}<b>${star(p.star)}</b> · ${p.reviews}</span></div>${D.reviews.map(rv => `<div class="rv"><div class="row gap8"><span class="av" style="width:30px;height:30px;background:var(--soft);font-size:12px">${esc(lastWord(rv.by).charAt(0))}</span><b>${esc(rv.by)}</b><span class="mut t-xs">· ${esc(rv.when)}</span><span class="grow"></span><span class="row gap6 t-sm">${starIc(13)}<b>${rv.star}</b></span></div><p class="body-t" style="margin:6px 0 0 38px">${esc(rv.text)}</p></div>`).join('')}</div></div>`;
+      <div class="card"><h3 style="padding:20px 20px 6px">Nhận những việc này · ${p.services.length}</h3>${p.services.map(x => { const m = MODE[CAT[x.s].mode]; return `<button class="svc${x.s === sid ? ' on' : ''}" data-a="pfsvc" data-v="${x.s}"><span class="ico emo">${CAT[x.s].icon}</span><span class="col grow" style="text-align:left;gap:3px"><b>${esc(CAT[x.s].name)}</b>${x.note ? `<span class="t-sm mut">${esc(x.note)}</span>` : ''}<span class="mode ${CAT[x.s].mode}">${ic(m[1], 13)}${m[0]}</span></span><span class="col" style="align-items:flex-end;gap:2px">${x.prices.map(y => `<span class="b">${k(y[0])}<span class="mut" style="font-weight:500"> / ${esc(y[1])}</span></span>`).join('')}</span></button>`; }).join('')}</div>
+      <div class="card pad"><h3>Khu vực và hình thức</h3>
+        <div class="kvs"><div>${ic('pin', 18)}<span><b>${esc(p.area)}</b>${p.radius ? `<span class="mut"> · nhận trong bán kính ${isUS() ? Math.round(p.radius * 0.621) + ' mi' : p.radius + ' km'}</span>` : ''}</span></div>
+        ${hasOff ? `<div>${ic('pin', 18)}<span><b>Tại chỗ:</b> <span class="mut">người làm đến tận nơi</span></span></div>` : ''}
+        ${hasOn ? `<div>${ic('globe', 18)}<span><b>Online:</b> <span class="mut">làm từ xa, nhận từ mọi nơi</span></span></div>` : ''}
+        <div>${ic('clock', 18)}<span><b>Phản hồi:</b> <span class="mut">${esc(p.reply)}</span></span></div></div></div>
+      ${soc.length ? `<div class="card pad"><h3>Mạng xã hội</h3><div class="socs">${soc.map(([key, val]) => { const m = SOC[key]; return `<button class="soc" data-a="soc" title="Link mẫu"><span class="soc-i">${m[1]}</span><span class="col" style="text-align:left"><b>${m[0]}</b><span class="t-xs mut" data-u="1">${esc(m[2] + val)}</span></span></button>`; }).join('')}</div></div>` : ''}</div>`;
     const form = `<aside class="pf-side"><div class="card pad req" id="req"><h3>Gửi lời nhờ cho ${esc(lastWord(p.name))}</h3>
       <label class="lbl">Bạn cần gì?</label><div class="chips wrap-c">${p.services.map(x => `<button class="chip pick${x.s === sid ? ' on' : ''}" data-a="pfsvc" data-v="${x.s}"><span class="emo">${CAT[x.s].icon}</span>${esc(CAT[x.s].name)}</button>`).join('')}</div>
       <label class="lbl" for="rq">Mô tả việc</label><textarea id="rq" rows="3" placeholder="Vd: Khiêng tủ 2 cánh lên tầng 3, không có thang máy" data-in="text">${esc(W.pf.text)}</textarea>
@@ -211,7 +178,7 @@
       <a class="backlk" href="#/explore">${ic('back', 16)} Khám phá</a>
       <section class="pf-hero" style="--c:${p.color}"><div class="pf-hero-bg"><span class="pf-bigini">${esc(lastWord(p.name).charAt(0))}</span></div>
         <div class="pf-hero-in">${avatar(id, 96)}<div class="col grow gap8"><div class="row gap8 wrap-r"><h1>${esc(p.name)}</h1>${p.verified ? vbadge(26) : ''}${p.premium ? prem(26) : ''}</div>
-          <div class="row gap8 wrap-r">${statusPill(p)}<span class="pill">${ic('pin', 14)} Dịch Vọng Hậu · ${km(p.dist)}</span>${p.verified ? `<span class="pill">${ic('shield', 14)} Đã xác minh</span>` : ''}</div></div>
+          <p class="pf-tag">${esc(p.tag)}</p><div class="row gap8 wrap-r">${statusPill(p)}<span class="pill">${starIc(13)}<b>${star(p.star)}</b> · ${p.reviews} đánh giá</span><span class="pill">${ic('pin', 14)} ${esc(p.area)}</span></div></div>
           <div class="pf-link"><span>${url}</span><button class="icon-btn" data-a="copy" data-v="${slug}" aria-label="Sao chép link">${ic('copy', 16)}</button></div></div></section>
       <div class="pf-cols">${left}${form}</div></main>
       <div class="mbar"><button class="btn lime lg" data-a="gotoReq">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button></div>${footer()}`;
@@ -241,7 +208,7 @@
     xlateTree(root); document.documentElement.lang = isEN() ? 'en' : 'vi';
     if (keepScroll) window.scrollTo(0, y);
   }
-  function renderList() { const l = document.getElementById('list'); if (!l) return; l.innerHTML = listHtml(); xlateTree(l); const c = document.getElementById('cnt'); if (c) { c.textContent = countLine() + ' ' + (W.tab === 'jobs' ? 'việc' : 'người') + ' quanh Dịch Vọng Hậu'; xlateTree(c.parentNode); } }
+  function renderList() { const l = document.getElementById('list'); if (!l) return; l.innerHTML = listHtml(); xlateTree(l) }
   function toast(t) { const el = document.getElementById('tst'); if (!el) return; el.innerHTML = `<div class="toast">${esc(t)}</div>`; xlateTree(el); clearTimeout(toast.t); toast.t = setTimeout(() => { el.innerHTML = ''; }, 2200); }
   function savePrefs() {
     try { localStorage.setItem('nhoti-web-prefs', JSON.stringify({ lang: S.lang, region: S.region })); } catch (e) { }
@@ -257,18 +224,15 @@
     if (a === 'lang') { S.lang = isEN() ? 'vi' : 'en'; savePrefs(); render(true); }
     else if (a === 'region') { S.region = isUS() ? 'VN' : 'US'; savePrefs(); render(true); }
     else if (a === 'svc') { W.svc = v; render(true); }
-    else if (a === 'tab') { W.tab = v; render(true); }
     else if (a === 'pfsvc') { W.pf.sid = v; render(true); }
     else if (a === 'pfwhen') { W.pf.when = v; render(true); }
+    else if (a === 'soc') toast('Link mạng xã hội mẫu, chưa mở được');
     else if (a === 'gotoReq') { const el = document.getElementById('req'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); const rq = document.getElementById('rq'); if (rq) setTimeout(() => rq.focus({ preventScroll: true }), 400); } }
     else if (a === 'copy') { const u = location.href.split('#')[0] + '#/u/' + v; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Đã sao chép link'), () => toast('Link: nhoti.vn/' + v)); }
     else if (a === 'ask') { const r = parse(); const id = SLUG[r.id]; W.gate = { type: 'req', pid: id, sid: W.pf.sid, q: W.pf.text.trim(), when: W.pf.when }; render(true); }
-    else if (a === 'job') { W.gate = { type: 'job', id: v }; render(true); }
     else if (a === 'gateClose') { W.gate = null; render(true); }
     else if (a === 'gateGo') { const g = W.gate; handoff(g.type === 'job' ? { type: 'job', id: g.id } : { type: 'req', pid: g.pid, sid: g.sid, q: g.q, when: g.when }); }
   });
-  document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.a) return;
-    if (t.dataset.a === 'ready') { W.ready = t.checked; render(true); } else if (t.dataset.a === 'verified') { W.verified = t.checked; render(true); } else if (t.dataset.a === 'sort') { W.sort = t.value; render(true); } });
   document.addEventListener('input', e => { const t = e.target;
     if (t.id === 'q') { W.q = t.value; renderList(); } else if (t.dataset && t.dataset.in === 'text') W.pf.text = t.value; });
   document.addEventListener('submit', e => { e.preventDefault(); if (e.target.dataset.form === 'search') { const i = document.getElementById('q'); if (i) i.blur(); } });
