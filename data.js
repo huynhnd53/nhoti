@@ -33,7 +33,7 @@ window.NHOTI_DATA = (function () {
         { s: 'giaoho', note: 'Trong quận', prices: [[30000, 'đơn']] },
         { s: 'diennuoc', note: 'Việc nhỏ: bóng đèn, vòi nước', prices: [[100000, 'lần']] }
       ] },
-    b2: { name: 'Quốc Bảo', color: '#FFE3C2', verified: true, star: 4.7, reviews: 18, connects: 54, reply: '~5 phút', dist: 1.2, status: 'ready',
+    b2: { lateMoney: true, name: 'Quốc Bảo', color: '#FFE3C2', verified: true, star: 4.7, reviews: 18, connects: 54, reply: '~5 phút', dist: 1.2, status: 'ready',
       intro: 'Sinh viên năm cuối, nhận việc tay chân giờ rảnh. Nhanh, cẩn thận.',
       services: [
         { s: 'khieng', note: '2 người, có dây chằng', prices: [[180000, 'chuyến']] },
@@ -57,10 +57,13 @@ window.NHOTI_DATA = (function () {
     b5: { name: 'Đức Huy', color: '#DFF5C8', verified: true, star: 4.6, reviews: 27, connects: 77, reply: '~10 phút', dist: 0.6, status: 'ready',
       intro: 'Thợ điện nước, sửa điện thoại. Có mặt trong 30 phút.',
       services: [
+        { s: 'khieng', note: 'Đồ vừa và nhỏ', prices: [[140000, 'chuyến']] },
+        { s: 'muaho', note: 'Siêu thị, nhà thuốc', prices: [[28000, 'đơn']] },
+        { s: 'giaoho', note: 'Trong quận', prices: [[28000, 'đơn']] },
         { s: 'diennuoc', note: 'Vòi nước, ống, ổ điện', prices: [[120000, 'lần']] },
         { s: 'dienthoai', note: 'Thay pin, màn hình', prices: [[150000, 'máy']] }
       ] },
-    b6: { name: 'Hoàng Nam', color: '#FFF1B8', verified: false, star: 4.5, reviews: 12, connects: 40, reply: '~5 phút', dist: 0.9, status: 'ready',
+    b6: { silent: true, name: 'Hoàng Nam', color: '#FFF1B8', verified: false, star: 4.5, reviews: 12, connects: 40, reply: '~5 phút', dist: 0.9, status: 'ready',
       intro: 'Chạy xe máy cả ngày, mua hộ giao hộ trong quận.',
       services: [
         { s: 'muaho', note: 'Đồ ăn, thuốc, tạp hoá', prices: [[25000, 'đơn']] },
@@ -77,6 +80,8 @@ window.NHOTI_DATA = (function () {
     b8: { name: 'Thảo Vy', color: '#FFE0CC', verified: true, star: 4.8, reviews: 35, connects: 90, reply: '~4 phút', dist: 0.9, status: 'ready',
       intro: 'Giáo viên mầm non, nhận trông bé và dạy kèm tiểu học.',
       services: [
+        { s: 'dondep', note: 'Dọn nhà, lau kính', prices: [[75000, 'giờ']] },
+        { s: 'muaho', note: 'Chợ, quán ăn', prices: [[27000, 'đơn']] },
         { s: 'trongbe', note: 'Bé 2–8 tuổi', prices: [[70000, 'giờ']] },
         { s: 'daykem', note: 'Toán, Tiếng Việt lớp 1–5', prices: [[120000, 'buổi']] },
         { s: 'thucung', note: 'Dắt chó, cho ăn', prices: [[50000, 'lần']] }
@@ -84,6 +89,10 @@ window.NHOTI_DATA = (function () {
     b9: { name: 'Văn Khoa', color: '#D9E7FF', verified: true, star: 4.7, reviews: 50, connects: 210, reply: '~3 phút', dist: 0.8, status: 'ready',
       intro: 'Sửa xe lưu động 24/7.',
       services: [
+        { s: 'khieng', note: 'Khỏe, có dây chằng', prices: [[160000, 'chuyến']] },
+        { s: 'dondep', note: '', prices: [[85000, 'giờ']] },
+        { s: 'muaho', note: 'Đồ nặng, nước, gạo', prices: [[30000, 'đơn']] },
+        { s: 'giaoho', note: '', prices: [[30000, 'đơn']] },
         { s: 'cuuho', note: 'Vá lốp, kích bình, hết xăng', prices: [[100000, 'lần']] },
         { s: 'phubep', note: 'Phụ quán buổi tối', prices: [[50000, 'giờ']] }
       ] },

@@ -34,10 +34,15 @@ Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**.
 - **Nhận việc người khác đăng**: Khám phá → thẻ có viền đen (việc đang cần người) → Để tôi → người nhờ chọn bạn.
 - **Đăng việc**: nút + → chọn loại việc, giá → Đăng → 2 người bấm Để tôi → Chọn.
 - **Hủy**: trong trò chuyện, hủy trước khi chốt (không cần lý do) và sau khi chốt (chọn lý do, cảnh báo tạm khóa).
+- **Hết giờ**: nhờ **Hoàng Nam** (không bao giờ trả lời) → Cá nhân → **Tua nhanh 15 phút** → vào lại chat: đơn tự đóng, có 3 người khác để nhờ. Tua nhanh cũng làm hết giờ các lời nhờ, chốt đơn và việc đăng đang đếm ngược.
+- **Chưa thấy tiền (bạn đi làm)**: đơn Mua hộ của Anh Long → Chưa thấy tiền → Tua nhanh 15 phút → có Nhắn người nhờ / Khiếu nại / Đã nhận tiền.
+- **Chưa thấy tiền (bạn đi nhờ)**: đơn Khiêng tủ của **Quốc Bảo** → Thanh toán → gửi bill → anh ấy báo chưa thấy tiền → Gửi lại bill.
+- **Báo cáo và chặn**: trong chat bấm nút ba chấm → Báo cáo (chọn lý do, có thể chặn luôn) hoặc Chặn. Người bị chặn biến mất khỏi Hoạt động và kết quả tìm. Bỏ chặn ở Cá nhân → Người đã chặn.
 - **Cá nhân**: bật/tắt Nhận việc, sửa dịch vụ nhiều đơn vị giá, tài khoản nhận tiền, đặt lại dữ liệu demo.
 
 ## Ghi chú
 
 - Trạng thái lưu trong trình duyệt của từng máy (localStorage). App mở từ màn hình chính có bộ nhớ riêng, tách với Safari.
 - Muốn làm lại từ đầu: Cá nhân → **Đặt lại dữ liệu demo** (bấm 2 lần).
-- Chưa làm trong demo: gửi ảnh, xác minh CCCD, gói trả phí, báo cáo/chặn, lịch sử tìm kiếm, bản đồ.
+- Chưa làm trong demo: gửi ảnh, xác minh CCCD, gói trả phí, trang thu nhập, lịch sử tìm kiếm, bản đồ.
+- Lời nhờ, chốt đơn và việc đăng có đồng hồ 15 phút thật: để máy lâu rồi mở lại sẽ thấy đơn đã hết giờ. Bấm Đặt lại dữ liệu demo để có đơn mới.
