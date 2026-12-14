@@ -7,21 +7,68 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.7 · 14/12 · Hết giờ, chưa thấy tiền, báo cáo và chặn';
+  const VERSION = '1.8 · 14/12 · Đa ngôn ngữ, đa khu vực';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
   /* ---------- tiện ích ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const vnd = n => Math.round(n).toLocaleString('vi-VN') + 'đ';
-  const k = n => n >= 1000000 ? (n / 1000000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + 'tr' : Math.round(n / 1000) + 'k';
+  /* ---------- ngôn ngữ, tiền tệ, khu vực ---------- */
+  const isEN = () => !!S && S.lang === 'en';
+  const isUS = () => !!S && S.region === 'US';
+  const loc = () => isEN() ? 'en-US' : 'vi-VN';
+  const RATE = 5000; // 1 USD ≈ 5.000 "đồng demo" (đã nhân sức mua: 150k ≈ $30)
+  const usd = n => { const v = n / RATE; return '$' + (Number.isInteger(v) || v >= 100 ? Math.round(v).toLocaleString('en-US') : v.toFixed(2)); };
+  const vnd = n => isUS() ? usd(n) : Math.round(n).toLocaleString(loc()) + 'đ';
+  const k = n => isUS() ? (n >= 5000000 ? '$' + (n / RATE / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k' : usd(n)) : (n >= 1000000 ? (n / 1000000).toLocaleString(loc(), { maximumFractionDigits: 1 }) + (isEN() ? 'M' : 'tr') : Math.round(n / 1000) + 'k');
+  const csym = () => isUS() ? '$' : 'đ';
+  const toDisp = v => isUS() ? Math.round(v / RATE) : v;
+  const fromDisp = v => isUS() ? v * RATE : v;
+  const EN = window.NHOTI_EN || {};
+  const EN_KW = window.NHOTI_EN_KW || {};
+  let enRe = null, enMap = null, enExact = null;
+  const enCache = new Map();
+  function enInit() {
+    enMap = {};
+    enExact = {};
+    Object.keys(EN).forEach(k0 => { const k1 = k0.trim(); if (k1) { enExact[k1] = EN[k0]; if (enMap[k1.toLowerCase()] === undefined) enMap[k1.toLowerCase()] = EN[k0]; } });
+    const keys = Array.from(new Set(Object.keys(enMap).concat(Object.keys(enExact)))).sort((a, b) => b.length - a.length);
+    const q = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    enRe = new RegExp(keys.map(x => (/^\p{L}/u.test(x) ? '(?<!\\p{L})' : '') + q(x) + (/\p{L}$/u.test(x) ? '(?!\\p{L})' : '')).join('|'), 'giu');
+  }
+  function enCase(m, v) {
+    const c0 = m.charAt(0), v0 = v.charAt(0);
+    const lowerM = c0 === c0.toLowerCase() && c0 !== c0.toUpperCase();
+    const upperM = c0 === c0.toUpperCase() && c0 !== c0.toLowerCase();
+    if (lowerM && v0 !== v0.toLowerCase() && /^[A-Z][a-z]/.test(v) && !/^(Nhờ|I'|I )/.test(v)) return v0.toLowerCase() + v.slice(1);
+    if (upperM && v0 !== v0.toUpperCase()) return v0.toUpperCase() + v.slice(1);
+    return v;
+  }
+  function xlate(t) {
+    let r = enCache.get(t); if (r !== undefined) return r;
+    r = t;
+    if (isEN() && /\p{L}/u.test(t)) { (window.NHOTI_EN_RULES || []).forEach(([re, to]) => { r = r.replace(re, to); }); if (!enRe) enInit(); r = r.replace(enRe, m => { if (enExact[m] !== undefined) return enExact[m]; const v = enMap[m.toLowerCase()]; return v === undefined ? m : enCase(m, v); }); (window.NHOTI_EN_POST || []).forEach(([re, to]) => { r = r.replace(re, to); }); }
+    if (isUS()) r = r.replace(/(\d+(?:[.,]\d+)?) km\b/g, (m, d) => (parseFloat(d.replace(',', '.')) * 0.621).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' mi').replace(/(\d{1,3}(?:[.,]\d{3})+)\s?đ/g, (m, d) => usd(+d.replace(/[.,]/g, ''))).replace(/(\d+)k\b/g, (m, d) => usd(+d * 1000));
+    if (enCache.size > 6000) enCache.clear();
+    enCache.set(t, r); return r;
+  }
+  function xlateTree(root) {
+    if (!isEN() && !isUS()) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) {
+      const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName) || (p.closest && p.closest('[data-u]'))) continue;
+      const v = xlate(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v;
+    }
+    root.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach(el => ['placeholder', 'aria-label', 'title', 'alt'].forEach(a => { const x = el.getAttribute(a); if (x) { const v = xlate(x); if (v !== x) el.setAttribute(a, v); } }));
+  }
+  function applyLang() { enCache.clear(); document.documentElement.lang = isEN() ? 'en' : 'vi'; document.title = 'Nhờ Tí'; }
   const norm = s => (' ' + String(s || '') + ' ').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
   const hhmm = (t) => { const d = t ? new Date(t) : new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const km = d => d === 0 ? 'online' : d.toLocaleString('vi-VN') + ' km';
-  const star = n => n.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const km = d => d === 0 ? 'online' : isUS() ? (d * 0.621).toLocaleString(loc(), { maximumFractionDigits: 1 }) + ' mi' : d.toLocaleString(loc()) + ' km';
+  const star = n => n.toLocaleString(loc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const upperNoMark = s => norm(s).trim().toUpperCase();
   const clone = o => JSON.parse(JSON.stringify(o));
-  const cleanQ = q => String(q || '').trim().replace(/^(mình |tôi |em |anh |chị )?(đang |muốn )?(cần|tìm|nhờ|thuê|kiếm)( người| ai| bạn| thợ)?( để| giúp| đến| tới)?\s+/i, '').trim() || String(q || '').trim();
+  const cleanQ = q => String(q || '').trim().replace(/^(i need|i want|i'm looking for|looking for|need|find me|find|hire|get)( a| an| some| someone to| someone for| help with)?\s+/i, '').replace(/^(mình |tôi |em |anh |chị )?(đang |muốn )?(cần|tìm|nhờ|thuê|kiếm)( người| ai| bạn| thợ)?( để| giúp| đến| tới)?\s+/i, '').trim() || String(q || '').trim();
   const lastWord = s => String(s || '?').trim().split(/\s+/).pop();
 
   /* ---------- biểu tượng ---------- */
@@ -45,6 +92,7 @@
     shield: '<path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/>', crown: '<path d="M4 18h16M5 15l-1-9 5 4 3-6 3 6 5-4-1 9z"/>',
     cash: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/>', chat: '<path d="M5 18.5l-1.5 3 4-1.5A9 9 0 1 0 3 12c0 2.4.8 4.6 2 6.5z"/>',
     more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/>', gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7s-1.5-4-4-4-2.5 4 4 4zm0 0s1.5-4 4-4 2.5 4-4 4z"/>'
   };
   function ic(n, size, o) {
@@ -82,7 +130,7 @@
   }
   function fresh() {
     return {
-      v: 1, authed: false, seq: 100, cancels: 2, blocked: [], reports: [],
+      v: 1, authed: false, seq: 100, cancels: 2, blocked: [], reports: [], lang: (S && S.lang) || undefined, region: (S && S.region) || undefined,
       me: { name: '', email: '', working: true, verifiedOnly: false, bank: null,
         services: [{ s: 'khieng', note: 'Có xe ba gác', prices: [[150000, 'chuyến'], [80000, 'giờ']] }, { s: 'dondep', note: '', prices: [[80000, 'giờ'], [600000, 'căn']] }] },
       convos: seedConvos(), myJobs: [], ctx: { mode: 'nguoi', q: '' }
@@ -90,7 +138,9 @@
   }
   function load() { try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 1) return x; } catch (e) { } return fresh(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-  S = load(); S.blocked = S.blocked || []; S.reports = S.reports || []; ctx = S.ctx;
+  S = load(); S.blocked = S.blocked || []; S.reports = S.reports || [];
+  { const nl = String(navigator.language || 'vi').toLowerCase(); if (!S.lang) S.lang = nl.startsWith('vi') ? 'vi' : 'en'; if (!S.region) S.region = nl === 'en-us' ? 'US' : 'VN'; }
+  ctx = S.ctx;
   const convo = id => S.convos.find(c => c.id === id);
   const person = pid => PEOPLE[pid] || { name: '?', color: '#eee', star: 5, reviews: 0 };
   const nid = p => p + (++S.seq);
@@ -135,6 +185,7 @@
     const el = document.createElement('div');
     el.className = 'scr' + (anim ? ' in-' + anim : '');
     el.innerHTML = fn(r) + sheetHtml(r);
+    xlateTree(el);
     return el;
   }
   function render(anim) {
@@ -183,6 +234,7 @@
     clearTimeout(toastTimer);
     const icon = opts.pid ? av(opts.pid, 40) : `<span class="ico lime emo" style="width:40px;height:40px;font-size:20px">${opts.emoji || '🔔'}</span>`;
     layer.innerHTML = `<button class="toast" ${opts.go ? `data-go="${opts.go}"` : 'data-a="hideToast"'}>${icon}<span class="col grow gap4"><span class="b" style="font-size:14px">${esc(title)}</span>${text ? `<span class="t-xs ell" style="color:#3a3a37">${esc(text)}</span>` : ''}</span></button>`;
+    xlateTree(layer);
     toastTimer = setTimeout(hideToast, opts.ms || 3600);
   }
   function hideToast() { const t = layer.querySelector('.toast'); if (t) { t.classList.add('hide'); setTimeout(() => { if (t.parentNode) t.remove(); }, 260); } }
@@ -231,14 +283,15 @@
   function tick() {
     view.querySelectorAll('[data-cd]').forEach(el => {
       const ms = +el.dataset.cd - Date.now();
-      if (ms <= 0) { el.textContent = 'hết giờ'; return; }
+      if (ms <= 0) { el.textContent = isEN() ? "time's up" : 'hết giờ'; return; }
       const m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000);
-      el.textContent = (el.hasAttribute('data-short') ? '' : 'còn ') + m + ':' + String(s).padStart(2, '0');
+      const mm = m + ':' + String(s).padStart(2, '0');
+      el.textContent = isEN() ? mm + ' left' : (el.hasAttribute('data-short') ? '' : 'còn ') + mm;
     });
     view.querySelectorAll('[data-ring]').forEach(el => { const c = +el.dataset.c; el.setAttribute('stroke-dashoffset', c * (1 - Math.max(0, Math.min(1, (+el.dataset.ring - Date.now()) / 900000)))); });
     view.querySelectorAll('[data-rs]').forEach(el => {
       const ms = +el.dataset.rs - Date.now();
-      el.textContent = ms > 0 ? 'Gửi lại mã sau 0:' + String(Math.ceil(ms / 1000)).padStart(2, '0') : '';
+      el.textContent = ms > 0 ? (isEN() ? 'Resend code in 0:' : 'Gửi lại mã sau 0:') + String(Math.ceil(ms / 1000)).padStart(2, '0') : '';
       const btn = view.querySelector('[data-a="resend"]'); if (btn) btn.style.display = ms > 0 ? 'none' : '';
     });
   }
@@ -287,6 +340,7 @@
     D.catalog.forEach(c => {
       let sc = 0;
       if (n.includes(norm(c.name).trim())) sc += 5;
+      (EN_KW[c.id] || []).forEach(w => { if (n.includes(w)) sc += w.length > 4 ? 2 : 1; });
       c.kw.forEach(w => { if (n.includes(' ' + w.trim()) || n.includes(w)) sc += w.length > 4 ? 2 : 1; });
       if (sc > score) { score = sc; best = c.id; }
     });
@@ -386,7 +440,7 @@
   SCR.welcome = () => {
     const card = (sid, t1, t2, p, x, y, rot) => `<div class="tile" style="position:absolute;left:${x}px;top:${y}px;transform:rotate(${rot}deg);box-shadow:0 10px 30px rgba(18,18,18,.1)">${svcIco(sid, 44, sid === 'khieng')}<span class="col" style="padding-right:4px"><span class="t1">${t1}</span><span class="t2">${t2}</span></span><span class="price">${p}</span></div>`;
     return `<div class="body" style="display:flex;flex-direction:column">
-      <div style="position:relative;height:300px;margin-top:calc(var(--st) + 24px)">${card('khieng', 'Khiêng tủ 2 người', 'cách 0,5 km · cần ngay', '150k', 20, 20, -4)}${card('dondep', 'Dọn nhà', 'có người ~10 phút', '200k', 110, 110, 3)}${card('muaho', 'Mua hộ đồ ăn', 'gần nhất 0,8 km', '30k', 40, 200, -2)}</div>
+      <div style="position:relative;height:300px;margin-top:calc(var(--st) + 24px)"><button class="langBtn" data-a="toggleLang" aria-label="Language">${S.lang === 'en' ? 'Tiếng Việt' : 'English'}</button>${card('khieng', 'Khiêng tủ 2 người', 'cách 0,5 km · cần ngay', '150k', 20, 20, -4)}${card('dondep', 'Dọn nhà', 'có người ~10 phút', '200k', 110, 110, 3)}${card('muaho', 'Mua hộ đồ ăn', 'gần nhất 0,8 km', '30k', 40, 200, -2)}</div>
       <div class="pad" style="margin-top:auto"><h1 class="h-xl" style="font-size:32px">Việc nhỏ,<br>có người <span style="background:var(--lime);padding:0 6px;border-radius:8px">ngay</span>.</h1>
       <p class="t-sm" style="font-size:16px;margin:12px 0 0">Nhờ người ở gần làm giúp, hoặc nhận việc khi bạn rảnh.</p></div></div>
       <div class="foot"><button class="btn white lg" data-a="google">${googleG} Tiếp tục với Google</button><button class="btn pri lg" data-go="/email">Dùng email</button>
@@ -440,7 +494,7 @@
     const job = id => { const j = D.jobs.find(x => x.id === id); return `<button class="tile job" data-go="/job/${j.id}">${svcIco(j.s, 44)}<span class="col"><span class="t1">${esc(CAT[j.s].name)}</span><span class="t2">${j.urgent ? 'Cần ngay' : esc(j.when)} · ${j.online ? 'online' : km(j.dist)}</span></span><span class="price">${k(j.price)}</span></button>`; };
     const svc = sid => { const x = svcSummary(sid); return `<button class="tile" data-a="pickService" data-v="${sid}" style="padding-right:18px">${svcIco(sid, 44)}<span class="col"><span class="t1">${esc(CAT[sid].name)}</span><span class="t2">${esc(x.sub)}</span></span></button>`; };
     const rows = [[job('j1'), svc('khieng'), svc('dondep'), job('j5'), svc('chuyennha')], [svc('dichtl'), job('j2'), svc('cuuho'), svc('lamnail'), svc('chupanh')], [svc('daykem'), job('j3'), svc('thucung'), job('j4'), svc('dienthoai'), job('j6')], [svc('muaho'), svc('diennuoc'), svc('giatui'), svc('trongbe'), svc('nauan')]];
-    return `<div class="body" style="padding-top:calc(var(--st) + 20px)"><div class="pad"><div class="row t-sm s" style="gap:8px"><span class="dot"></span>${hhmm()} · ${AREA}</div><h1 class="h-xl mt8">${when} nhờ tí gì?</h1></div>
+    return `<div class="body" style="padding-top:calc(var(--st) + 20px)"><div class="pad"><div class="row t-sm s" style="gap:8px"><span class="dot"></span>${hhmm()} · ${AREA}</div><h1 class="h-xl mt8">${when}, nhờ tí gì?</h1></div>
       <div class="col gap8 mt20">${rows.map(r => `<div class="hs">${r.join('')}</div>`).join('')}</div>
       <div class="pad mt20"><div class="row t-xs" style="gap:14px"><span class="row" style="gap:6px"><span style="width:14px;height:14px;border-radius:5px;border:2px solid var(--ink)"></span>Việc đang cần người</span><span class="row" style="gap:6px"><span style="width:14px;height:14px;border-radius:5px;border:1px solid var(--line);background:#fff"></span>Dịch vụ có người làm</span></div></div><div style="height:16px"></div></div>
       <div class="pad" style="padding-bottom:4px"><button class="composer" data-go="/search" style="width:100%;text-align:left;padding:0 6px 0 18px">${ic('search', 20, { stroke: '#5B5B57' })}<span class="grow t-sm" style="font-size:16px">Gõ việc cần làm, vd: khiêng tủ…</span><span class="send">${ic('arrow', 20, { stroke: '#C8F43C', sw: 2.5 })}</span></button></div>
@@ -530,7 +584,7 @@
     return `${top('', { fb: '/home', right: `<button class="ib" data-a="soon" data-v="Chia sẻ việc" aria-label="Chia sẻ">${ic('share')}</button>` })}
       <div class="body pad" style="padding-top:16px;padding-bottom:16px"><div class="row" style="gap:14px;align-items:flex-start">${svcIco(j.s, 64, true)}<div class="col gap4"><h1 class="h-lg">${esc(j.title)}</h1><span class="row t-sm" style="gap:6px;color:var(--ink)">${j.urgent ? ic('bolt', 16, { fill: '#FFB938', stroke: '#FFB938' }) + '<b>Cần ngay</b> · ' : ''}đăng ${esc(j.posted)}</span></div></div>
       <div class="card mt16" style="padding:16px"><span style="font-size:28px;font-weight:700">${vnd(j.price)}</span><span class="t-sm"> / ${esc(j.unit)}</span></div>
-      <div class="card mt12" style="padding:0 16px">${row('clock', 'Khi nào', esc(j.when)).replace('border-top:1px solid var(--line)', '')}${row('pin', 'Ở đâu', esc(j.place) + (j.online ? '' : ', cách bạn ' + km(j.dist)), j.online ? '' : 'Địa chỉ đầy đủ hiện khi bạn được chọn')}${row('note', 'Mô tả', esc(j.desc))}</div>
+      <div class="card mt12" style="padding:0 16px">${row('clock', 'Khi nào', esc(j.when)).replace('border-top:1px solid var(--line)', '')}${row('pin', 'Ở đâu', esc(j.place) + (j.online ? '' : ', ' + km(j.dist) + ' cách bạn'), j.online ? '' : 'Địa chỉ đầy đủ hiện khi bạn được chọn')}${row('note', 'Mô tả', esc(j.desc))}</div>
       <button class="card mt12 row" data-go="/p/${j.by}" style="padding:12px 16px;width:100%;text-align:left">${av(j.by, 44)}<span class="col grow"><span class="row" style="gap:6px;font-weight:700">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="t-xs">★ ${star(p.star)} · đã nhờ ${p.connects} việc</span></span>${ic('chevR')}</button>
       <div class="row mt12" style="gap:8px;flex-wrap:wrap"><span class="pill">${ic('check', 14)} Chỉ nhận người đã xác minh · bạn đủ điều kiện</span><span class="pill">${j.applicants + (ap ? 1 : 0)} người đã bấm Để tôi</span></div></div>
       <div class="foot">${ap ? `<button class="btn pri lg" data-go="/chat/${ap.id}">Xem trò chuyện</button>` : `<button class="btn lime lg" data-a="apply" data-v="${j.id}" style="justify-content:space-between;padding:0 22px">Để tôi ${ic('arrow')}</button>`}<p class="t-xs center" style="margin:0">Người nhờ chọn trong 15 phút. Không được chọn thì bạn được báo.</p></div>`;
@@ -564,7 +618,7 @@
       <span class="lbl">Loại việc</span><div class="row" style="flex-wrap:wrap;gap:8px">${top6.map(s => `<button class="chip${ui.ps === s ? ' on' : ''}" data-a="postSvc" data-v="${s}"><span class="emo">${CAT[s].icon}</span>${esc(CAT[s].name)}</button>`).join('')}<button class="chip" style="border:1.5px dashed var(--ink)" data-a="openCatalog" data-v="postSvc">Khác…</button></div>
       <label class="lbl mt20" for="pt">Việc cụ thể <span class="t-xs">(không bắt buộc)</span></label><div class="field"><input id="pt" data-m="pt" placeholder="${ui.ps ? 'Vd: ' + esc(CAT[ui.ps].name.toLowerCase()) + ' 2 phòng' : 'Vd: khiêng tủ xuống tầng 1'}" value="${esc(ui.pt || '')}"></div>
       <span class="lbl mt20">Khi nào</span><div class="row" style="flex-wrap:wrap;gap:8px">${chips(['Ngay bây giờ', 'Tối nay', 'Ngày mai'], 'pw', 'postWhen')}</div>
-      <label class="lbl mt20" for="pp">Bao nhiêu tiền</label><div class="field"><input id="pp" inputmode="numeric" data-money="price" data-r placeholder="Vd: 150.000" value="${ui.price ? ui.price.toLocaleString('vi-VN') : ''}"><span class="t-sm s">đ</span></div>
+      <label class="lbl mt20" for="pp">Bao nhiêu tiền</label><div class="field"><input id="pp" inputmode="numeric" data-money="price" data-r placeholder="${isUS() ? 'Vd: 30' : 'Vd: 150.000'}" value="${ui.price ? toDisp(ui.price).toLocaleString(loc()) : ''}"><span class="t-sm s">${csym()}</span></div>
       ${ui.ps ? `<p class="t-xs" style="margin:6px 0 0">Người quanh đây thường lấy ${svcSummary(ui.ps).n ? 'từ ' + vnd(svcSummary(ui.ps).min) : 'khoảng 100.000đ'} cho việc này.</p>` : ''}
       <span class="lbl mt20">Ở đâu</span><div class="field">${ic('pin', 18)}<input data-m="pa" value="${esc(ui.pa || 'Vị trí hiện tại · ' + AREA)}"></div>
       <div class="row mt8" style="flex-wrap:wrap;gap:8px">${chips(['Trong 1 km', 'Trong 3 km', 'Trong 5 km'], 'pr', 'postRad')}</div>
@@ -769,7 +823,7 @@
       const mine = m.f === 'me';
       return `<div class="col" style="align-self:${mine ? 'flex-end' : 'flex-start'};gap:4px"><div style="width:180px;height:210px;border-radius:16px;background:linear-gradient(160deg,#EDEBE4,#DCD9CF);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px solid var(--hair)">${ic('image', 32, { stroke: '#8A8880' })}<span class="t-xs center">Ảnh bill chuyển khoản<br><b style="color:var(--ink)">${vnd(total(c))}</b></span></div><span class="t-xs" style="text-align:${mine ? 'right' : 'left'}">${m.t}</span></div>`;
     }
-    return `<div class="bub ${m.f === 'me' ? 'out' : 'in'}">${esc(m.x)}</div>`;
+    return `<div class="bub ${m.f === 'me' ? 'out' : 'in'}"${m.u ? ' data-u="1"' : ''}>${esc(m.x)}</div>`;
   }
   function chotCard(c, m, i) {
     const lastChot = c.msgs.map(x => x.k).lastIndexOf('chot') === i;
@@ -814,13 +868,14 @@
     const li = (icon, label, right, act) => `<button class="li" ${act} style="width:100%;border-left:none;border-right:none;border-bottom:none;background:none;text-align:left">${ic(icon, 20)}<span class="grow">${label}</span>${right}</button>`;
     return `<div class="body pad" style="padding-top:calc(var(--st) + 20px);padding-bottom:16px">
       <div class="row" style="gap:14px">${av('me', 64)}<div class="col grow gap4"><span class="h-lg">${esc(me.name)}</span><span class="t-sm">${esc(me.email)} · ★ 4,8</span></div></div>
-      <div class="row mt20" style="gap:12px;padding:16px;border-radius:24px;background:var(--ink);color:#fff"><span class="col grow gap4"><b style="font-size:16px">Nhận việc</b><span class="t-xs" style="color:#D9D9D4">${me.working ? 'Bạn đang hiện trong kết quả tìm người và được báo việc mới quanh đây' : 'Đang tắt · bạn không nhận lời nhờ mới'}</span></span><button class="sw${me.working ? ' on' : ''}" data-a="toggleWorking" aria-label="Bật tắt nhận việc"></button></div>
+      <div class="row mt20" style="gap:12px;padding:16px;border-radius:24px;background:var(--ink);color:#fff"><span class="col grow gap4"><b style="font-size:16px">Sẵn sàng nhận việc</b><span class="t-xs" style="color:#D9D9D4">${me.working ? 'Bạn đang hiện trong kết quả tìm người và được báo việc mới quanh đây' : 'Đang tắt · bạn không nhận lời nhờ mới'}</span></span><button class="sw${me.working ? ' on' : ''}" data-a="toggleWorking" aria-label="Bật tắt nhận việc"></button></div>
       <div class="card mt12" style="padding:14px 16px"><div class="row"><b class="grow" style="font-size:16px">Dịch vụ của bạn</b><button class="link" data-go="/services">Sửa</button></div><div class="col mt8">${me.services.length ? me.services.map(sv => `<div class="row" style="gap:10px;padding:8px 0;border-top:1px solid var(--line)"><span class="emo" style="font-size:20px">${CAT[sv.s].icon}</span><span class="grow s" style="font-size:14px">${esc(CAT[sv.s].name)}</span><span class="t-sm" style="color:var(--ink)">${sv.prices.map(p => k(p[0]) + '/' + p[1]).join(' · ')}</span></div>`).join('') : '<span class="t-sm">Chưa có dịch vụ nào. Thêm để người quanh đây tìm thấy bạn.</span>'}</div></div>
       <div class="card list mt12" style="overflow:hidden">${li('card', 'Tài khoản nhận tiền', `<span class="t-sm s" style="color:var(--ink)">${me.bank ? esc(me.bank.bank) + ' ···· ' + esc(me.bank.no.slice(-4)) : 'Chưa thêm'}</span>${ic('chevR', 16)}`, 'data-go="/bank"')}
       ${li('shield', 'Xác minh CCCD', '<span class="btn sm out auto" style="height:36px">Xác minh</span>', 'data-a="soon" data-v="Xác minh CCCD"')}
       ${li('crown', 'Gói trả phí', '<span class="btn sm out auto" style="height:36px">Nâng cấp</span>', 'data-a="soon" data-v="Gói trả phí"')}
       ${li('check', 'Chỉ nhận việc từ người đã xác minh', `<span class="sw${me.verifiedOnly ? ' on' : ''}"></span>`, 'data-a="toggleVerified"')}
       ${S.blocked.length ? li('x', 'Người đã chặn', `<span class="t-sm s" style="color:var(--ink)">${S.blocked.length}</span>${ic('chevR', 16)}`, 'data-a="openSheetBtn" data-v="blocked"') : ''}
+      ${li('globe', 'Ngôn ngữ và khu vực', `<span class="t-sm s" style="color:var(--ink)">${S.lang === 'en' ? 'English' : 'Tiếng Việt'} · ${S.region === 'US' ? 'United States' : 'Việt Nam'}</span>${ic('chevR', 16)}`, 'data-a="openSheetBtn" data-v="lang"')}
       ${li('history', 'Lịch sử việc', ic('chevR', 16), 'data-a="history"')}</div>
       <div class="card list mt12" style="overflow:hidden">${li('info', 'Về bản demo này', ic('chevR', 16), 'data-a="openSheetBtn" data-v="about"')}${li('clock', 'Tua nhanh 15 phút', '<span class="t-xs">để thử hết giờ</span>', 'data-a="ff"')}${li('refresh', 'Đặt lại dữ liệu demo', '', 'data-a="reset"')}${li('logout', 'Đăng xuất', '', 'data-a="logout"')}</div><p class="t-xs center mt16">Bản demo ${VERSION}</p></div>
       ${tabbar('me')}`;
@@ -832,7 +887,7 @@
     const d = ui.draft;
     const card = (sv, i) => `<div class="card" style="padding:14px 16px"><div class="row" style="gap:12px">${svcIco(sv.s, 40)}<b class="grow" style="font-size:16px">${esc(CAT[sv.s].name)}</b><button class="ib plain" data-a="rmSvc" data-v="${i}" aria-label="Bỏ dịch vụ">${ic('x')}</button></div>
       <div class="row t-xs mt12" style="gap:8px"><span style="width:132px;padding-left:6px">Giá</span><span style="width:16px"></span><span>Đơn vị tính</span></div>
-      ${sv.prices.map((p, j) => `<div class="row mt8" style="gap:8px"><div class="field" style="width:132px;height:48px;padding:0 12px;border-radius:999px;background:var(--soft);border:none"><input inputmode="numeric" id="pr${i}_${j}" data-price="${i}|${j}" value="${p[0] ? p[0].toLocaleString('vi-VN') : ''}" placeholder="0" style="text-align:right;font-weight:700"><span class="s">đ</span></div><span class="t-sm">/</span><div class="field sel grow" style="height:48px;border-radius:999px;background:var(--soft);border:none"><select data-unit="${i}|${j}" aria-label="Đơn vị">${UNITS.map(u => `<option${u === p[1] ? ' selected' : ''}>${u}</option>`).join('')}</select></div>${sv.prices.length > 1 ? `<button class="ib plain" data-a="rmUnit" data-v="${i}|${j}" aria-label="Bỏ đơn vị" style="width:32px">${ic('x', 18)}</button>` : '<span style="width:32px"></span>'}</div>`).join('')}
+      ${sv.prices.map((p, j) => `<div class="row mt8" style="gap:8px"><div class="field" style="width:132px;height:48px;padding:0 12px;border-radius:999px;background:var(--soft);border:none"><input inputmode="numeric" id="pr${i}_${j}" data-price="${i}|${j}" value="${p[0] ? toDisp(p[0]).toLocaleString(loc()) : ''}" placeholder="0" style="text-align:right;font-weight:700"><span class="s">${csym()}</span></div><span class="t-sm">/</span><div class="field sel grow" style="height:48px;border-radius:999px;background:var(--soft);border:none"><select data-unit="${i}|${j}" aria-label="Đơn vị">${UNITS.map(u => `<option value="${u}"${u === p[1] ? ' selected' : ''}>${u}</option>`).join('')}</select></div>${sv.prices.length > 1 ? `<button class="ib plain" data-a="rmUnit" data-v="${i}|${j}" aria-label="Bỏ đơn vị" style="width:32px">${ic('x', 18)}</button>` : '<span style="width:32px"></span>'}</div>`).join('')}
       ${sv.prices.length < 3 ? `<button class="row mt12 s" data-a="addUnit" data-v="${i}" style="border:none;background:none;padding:6px 0;font-size:14px;gap:8px">${ic('plus', 18)} Thêm đơn vị tính khác</button>` : ''}
       <div class="field mt8" style="height:44px;background:var(--soft);border:none"><input data-note="${i}" placeholder="Mô tả ngắn, vd: có xe, có dụng cụ" value="${esc(sv.note || '')}" style="font-size:14px"></div></div>`;
     return `${top('Dịch vụ của bạn', { fb: '/me' })}<div class="body pad" style="padding-top:10px;padding-bottom:16px"><p class="t-sm" style="margin:0">Chọn loại dịch vụ bạn nhận. Mỗi dịch vụ có thể đặt giá theo nhiều đơn vị, ví dụ theo chuyến, theo giờ hoặc theo m².</p>
@@ -843,15 +898,19 @@
   };
 
   /* Tài khoản nhận tiền (S26) */
+  const WALLETS = ['Zelle', 'Venmo', 'Cash App', 'PayPal'];
   SCR.bank = (r) => {
-    if (ui.bk === undefined) { const b = S.me.bank || {}; ui.bk = b.bank || ''; ui.bn = b.no || ''; ui.bh = b.holder || upperNoMark(S.me.name); }
-    const ok = ui.bk && (ui.bn || '').replace(/\D/g, '').length >= 6 && (ui.bh || '').trim().length >= 3;
+    const US = isUS();
+    if (ui.bk === undefined) { const b = S.me.bank || {}; ui.bk = b.bank || ''; ui.bn = b.no || ''; ui.bh = b.holder || (US ? (S.me.name || '') : upperNoMark(S.me.name)); }
+    const ok = ui.bk && (US ? (ui.bn || '').trim().length >= 3 : (ui.bn || '').replace(/\D/g, '').length >= 6) && (ui.bh || '').trim().length >= 3;
+    const list = US ? WALLETS : D.banks;
+    const L = US ? ['Cách nhận tiền', 'Chọn cách nhận tiền', 'Email, số điện thoại hoặc @tên', 'Nhập email, số điện thoại hoặc @tên', 'Tên hiện cho người trả', 'Cách trả', 'Gửi tới', 'Tên'] : ['Ngân hàng', 'Chọn ngân hàng', 'Số tài khoản', 'Nhập số tài khoản', 'Tên chủ tài khoản', 'Ngân hàng', 'Số tài khoản', 'Chủ tài khoản'];
     return `${top('Tài khoản nhận tiền', { fb: '/me' })}<div class="body pad" style="padding-top:10px;padding-bottom:16px"><p class="t-sm" style="margin:0">Khi bạn báo xong việc, app gửi thông tin này cho người nhờ để họ chuyển khoản thẳng cho bạn. App không giữ tiền, không thu phí.</p>
-      <label class="lbl mt20" for="bk">Ngân hàng</label><div class="field sel"><select id="bk" data-m="bk" data-r><option value="">Chọn ngân hàng</option>${D.banks.map(b => `<option${b === ui.bk ? ' selected' : ''}>${b}</option>`).join('')}</select></div>
-      <label class="lbl mt16" for="bn">Số tài khoản</label><div class="field"><input id="bn" inputmode="numeric" data-m="bn" data-r placeholder="Nhập số tài khoản" value="${esc(ui.bn)}"></div>
-      <label class="lbl mt16" for="bh">Tên chủ tài khoản</label><div class="field"><input id="bh" data-m="bh" data-r data-upper style="text-transform:uppercase" placeholder="NGUYEN VAN A" value="${esc(ui.bh)}"></div><p class="t-xs" style="margin:6px 0 0">Viết hoa, không dấu, đúng như ở ngân hàng.</p>
-      <p class="lbl mt20">Người nhờ sẽ thấy</p><div class="card" style="overflow:hidden"><div class="row" style="padding:10px 14px;background:var(--lime)"><b class="grow" style="font-size:14px">Thông tin thanh toán</b><b style="font-size:14px">150k</b></div><div class="col gap4" style="padding:12px 14px;font-size:14px"><div class="kv"><span>Ngân hàng</span><span>${esc(ui.bk || '—')}</span></div><div class="kv"><span>Chủ tài khoản</span><span>${esc(upperNoMark(ui.bh || '') || '—')}</span></div><div class="kv"><span>Số tài khoản</span><span>${esc(ui.bn || '—')}</span></div></div></div>
-      <p class="t-xs mt8">Mã VietQR tạo từ thông tin này, có sẵn số tiền của từng đơn.</p></div>
+      <label class="lbl mt20" for="bk">${L[0]}</label><div class="field sel"><select id="bk" data-m="bk" data-r><option value="">${L[1]}</option>${list.map(b => `<option${b === ui.bk ? ' selected' : ''}>${b}</option>`).join('')}</select></div>
+      <label class="lbl mt16" for="bn">${L[2]}</label><div class="field"><input id="bn" ${US ? '' : 'inputmode="numeric" '}data-m="bn" data-r placeholder="${L[3]}" value="${esc(ui.bn)}"></div>
+      <label class="lbl mt16" for="bh">${L[4]}</label><div class="field"><input id="bh" data-m="bh" data-r ${US ? '' : 'data-upper style="text-transform:uppercase" '}placeholder="${US ? 'Minh Nguyen' : 'NGUYEN VAN A'}" value="${esc(ui.bh)}"></div>${US ? '' : '<p class="t-xs" style="margin:6px 0 0">Viết hoa, không dấu, đúng như ở ngân hàng.</p>'}
+      <p class="lbl mt20">Người nhờ sẽ thấy</p><div class="card" style="overflow:hidden"><div class="row" style="padding:10px 14px;background:var(--lime)"><b class="grow" style="font-size:14px">Thông tin thanh toán</b><b style="font-size:14px">${k(150000)}</b></div><div class="col gap4" style="padding:12px 14px;font-size:14px"><div class="kv"><span>${L[5]}</span><span>${esc(ui.bk || '—')}</span></div><div class="kv"><span>${L[7]}</span><span>${esc((US ? (ui.bh || '') : upperNoMark(ui.bh || '')) || '—')}</span></div><div class="kv"><span>${L[6]}</span><span>${esc(ui.bn || '—')}</span></div></div></div>
+      <p class="t-xs mt8">${US ? 'Người nhờ sẽ mở app này để trả tiền cho bạn. Nhờ Tí không giữ tiền, không thu phí.' : 'Mã VietQR tạo từ thông tin này, có sẵn số tiền của từng đơn.'}</p></div>
       <div class="foot"><button class="btn pri lg" data-a="saveBank" data-v="${esc(r.q.then || '')}" ${ok ? '' : 'disabled'}>Lưu tài khoản</button></div>`;
   };
 
@@ -871,11 +930,15 @@
       <div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Giữ đơn</button><button class="btn danger" data-a="doCancel" data-v="${c.id}" ${sel || c.st === 'proposed' ? '' : 'disabled'}>Hủy đơn</button></div></div>`;
   };
   SHEETS.pay = (r, sh) => {
-    const c = convo(sh.id); const p = person(c.pid);
-    const acc = { bank: ['Vietcombank', 'Techcombank', 'MB Bank'][c.pid.charCodeAt(1) % 3], no: '0' + (451000390 + c.pid.charCodeAt(1) * 7919).toString().slice(0, 9), holder: upperNoMark(p.name) };
+    const c = convo(sh.id); const p = person(c.pid); const US = isUS();
+    const base = upperNoMark(p.name).toLowerCase().replace(/\s+/g, '');
+    const wal = ['Zelle', 'Venmo', 'Cash App'][c.pid.charCodeAt(1) % 3];
+    const rows = US
+      ? [['Cách trả', wal, 0], ['Gửi tới', wal === 'Zelle' ? base + '@email.com' : '@' + base, 1], ['Tên', p.name, 0], ['Ghi chú', 'NHOTI ' + c.id.toUpperCase(), 1]]
+      : [['Ngân hàng', ['Vietcombank', 'Techcombank', 'MB Bank'][c.pid.charCodeAt(1) % 3], 0], ['Chủ tài khoản', upperNoMark(p.name), 0], ['Số tài khoản', '0' + (451000390 + c.pid.charCodeAt(1) * 7919).toString().slice(0, 9), 1], ['Nội dung', 'NHOTI ' + c.id.toUpperCase(), 1]];
     return `<div class="sbody"><div class="row"><h2 class="h-lg grow">Thanh toán cho ${esc(p.name)}</h2><button class="ib" data-a="closeSheet" aria-label="Đóng">${ic('x')}</button></div>
-      <div class="col mt16" style="align-items:center;gap:10px"><div class="qrbox">${fakeQR(c.id)}</div><span class="t-xs">Quét bằng app ngân hàng · số tiền đã điền sẵn</span><span style="font-size:32px;font-weight:700">${vnd(total(c))}</span></div>
-      <div class="card mt16" style="padding:4px 14px">${[['Ngân hàng', acc.bank], ['Chủ tài khoản', acc.holder], ['Số tài khoản', acc.no], ['Nội dung', 'NHOTI ' + c.id.toUpperCase()]].map(([a, b], i) => `<div class="row" style="min-height:48px;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="t-sm" style="width:110px">${a}</span><b class="grow" style="font-size:14px">${esc(b)}</b>${i >= 2 ? `<button class="ib plain" data-a="copy" data-v="${esc(b)}" aria-label="Sao chép" style="width:36px;height:36px">${ic('copy', 18)}</button>` : ''}</div>`).join('')}</div>
+      <div class="col mt16" style="align-items:center;gap:10px">${US ? '' : `<div class="qrbox">${fakeQR(c.id)}</div>`}<span class="t-xs">${US ? 'Mở app và gửi đúng số tiền' : 'Quét bằng app ngân hàng · số tiền đã điền sẵn'}</span><span style="font-size:32px;font-weight:700">${vnd(total(c))}</span></div>
+      <div class="card mt16" style="padding:4px 14px">${rows.map(([a, b, cp], i) => `<div class="row" style="min-height:48px;${i ? 'border-top:1px solid var(--line)' : ''}"><span class="t-sm" style="width:110px">${a}</span><b class="grow" style="font-size:14px">${esc(b)}</b>${cp ? `<button class="ib plain" data-a="copy" data-v="${esc(b)}" aria-label="Sao chép" style="width:36px;height:36px">${ic('copy', 18)}</button>` : ''}</div>`).join('')}</div>
       <p class="t-xs mt8">Tiền chuyển thẳng cho ${esc(p.name)}. Nhờ Tí không giữ tiền.</p></div>
       <div class="foot"><button class="btn pri lg" data-a="sentBill" data-v="${c.id}">Tôi đã chuyển · gửi ảnh bill</button><button class="link" style="align-self:center" data-a="paidCash" data-v="${c.id}">Mình trả tiền mặt</button></div>`;
   };
@@ -897,6 +960,12 @@
     <div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Chưa</button><button class="btn pri" data-a="cashDone" data-v="${c.id}">Đã nhận đủ</button></div></div>`; };
   SHEETS.issue = (r, sh) => `<div class="sbody"><h2 class="h-lg">Có vấn đề gì?</h2><p class="t-sm mt8">Mình nhắn cho người làm để hai bên xử lý trước khi thanh toán.</p><div class="col gap8 mt16">${['Chưa xong hết việc', 'Làm chưa đúng như mô tả', 'Có đồ bị hư hỏng', 'Vấn đề khác'].map(x => `<button class="radio" data-a="sendIssue" data-v="${sh.id}|${x}"><i></i>${x}</button>`).join('')}</div></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`;
   const lirow = (icon, label, act) => `<button class="li" ${act} style="width:100%;border-left:none;border-right:none;border-bottom:none;background:none;text-align:left">${ic(icon, 20)}<span class="grow">${label}</span>${ic('chevR', 16)}</button>`;
+  SHEETS.lang = () => {
+    const rad = (on, act, v, label) => `<button class="radio${on ? ' on' : ''}" data-a="${act}" data-v="${v}"><i></i>${label}</button>`;
+    return `<div class="sbody"><h2 class="h-lg">Ngôn ngữ và khu vực</h2><p class="t-xs mt8">Khu vực quyết định tiền tệ, đơn vị khoảng cách và cách trả tiền. Bản demo: giá được quy đổi tạm, địa điểm mẫu vẫn ở Hà Nội.</p>
+      <p class="lbl mt16">Ngôn ngữ</p><div class="col gap8">${rad(S.lang !== 'en', 'setLang', 'vi', 'Tiếng Việt')}${rad(S.lang === 'en', 'setLang', 'en', 'English')}</div>
+      <p class="lbl mt16">Khu vực</p><div class="col gap8">${rad(S.region !== 'US', 'setRegion', 'VN', 'Việt Nam · VND · VietQR')}${rad(S.region === 'US', 'setRegion', 'US', 'United States · USD · Zelle, Venmo…')}</div></div><div class="foot"><button class="btn pri lg" data-a="closeSheet">Đóng</button></div>`;
+  };
   SHEETS.more = (r, sh) => { const c = convo(sh.id); const n = person(c.pid).name; return `<div class="sbody"><h2 class="h-lg">${esc(n)}</h2><div class="card list mt16" style="overflow:hidden">${lirow('warn', 'Báo cáo ' + esc(n), 'data-a="openReport" data-v="' + c.id + '"')}${lirow('x', 'Chặn ' + esc(n), 'data-a="openBlock" data-v="' + c.id + '"')}</div></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`; };
   SHEETS.report = (r, sh) => {
     const c = convo(sh.id); const n = person(c.pid).name; const sel = ui.rr;
@@ -987,10 +1056,10 @@
   A.reRequest = (id) => { const c = convo(id); go('/p/' + c.pid + '?s=' + c.s); };
   A.togglePin = () => { ui.pinOpen = !ui.pinOpen; refresh(); };
   A.say = (t) => sendText(t);
-  A.send = () => { const t = (ui.msg || '').trim(); if (!t) return; ui.msg = ''; sendText(t); };
-  function sendText(t) {
+  A.send = () => { const t = (ui.msg || '').trim(); if (!t) return; ui.msg = ''; sendText(t, true); };
+  function sendText(t, typed) {
     const c = convo(cur.id); if (!c) return;
-    addMsg(c, 'me', t); save(); refresh();
+    addMsg(c, 'me', t); if (typed) c.msgs[c.msgs.length - 1].u = 1; save(); refresh();
     if (!['cancelled', 'declined', 'declinedMe', 'notChosen', 'expired'].includes(c.st) && Math.random() < 0.85) {
       const rep = ['Dạ ok bạn 👍', 'Ok, mình nắm rồi nhé.', 'Vâng, để mình xem ạ.', 'Được bạn ơi.'];
       themSay(c, rep[c.msgs.length % rep.length], 2400);
@@ -1050,6 +1119,9 @@
   A.setDR = (x) => { ui.dr = x; refresh(); };
   A.sendDispute = (id) => { const c = convo(id); c.disputed = true; c.t = Date.now(); ui.sheet = null; sys(c, 'Bạn đã gửi khiếu nại · Nhờ Tí sẽ liên hệ hai bên trong 24 giờ'); save(); refresh(); toast('Đã gửi khiếu nại', 'Nhờ Tí sẽ liên hệ trong 24 giờ.', { emoji: '📨' }); };
   A.resendBill = (id) => { const c = convo(id); addMsg(c, 'me', 'Mình gửi lại bill nhé, bạn xem giúp mình.'); addMsg(c, 'me', '', 'bill'); save(); refresh(); themSay(c, 'Có rồi bạn ơi, cảm ơn bạn nhiều!', 3200, () => { c.st = 'paid'; c.nr = 0; sys(c, 'Đã thanh toán · đơn hoàn thành'); }); };
+  A.toggleLang = () => { S.lang = isEN() ? 'vi' : 'en'; applyLang(); save(); refresh(); };
+  A.setLang = (v) => { S.lang = v; applyLang(); save(); refresh(); };
+  A.setRegion = (v) => { if (S.region !== v) { S.region = v; S.me.bank = null; ui.bk = undefined; } applyLang(); save(); refresh(); };
   A.openMenu = (id) => openSheet('more', { id });
   A.openReport = (id) => { ui.rr = null; ui.rblock = true; openSheet('report', { id }); };
   A.setRR = (x) => { ui.rr = x; refresh(); };
@@ -1103,7 +1175,7 @@
   A.rmUnit = (v) => { const [i, j] = v.split('|').map(Number); ui.draft[i].prices.splice(j, 1); refresh(); };
   A.saveSvcs = () => { const d = ui.draft.map(sv => Object.assign({}, sv, { prices: sv.prices.filter(p => p[0] > 0) })).filter(sv => sv.prices.length); S.me.services = d; save(); toast('Đã lưu dịch vụ', d.length + ' dịch vụ đang nhận', { emoji: '✅' }); back('/me'); };
   A.saveBank = (then) => {
-    S.me.bank = { bank: ui.bk, no: ui.bn.replace(/\s/g, ''), holder: upperNoMark(ui.bh) }; save();
+    S.me.bank = { bank: ui.bk, no: ui.bn.replace(/\s/g, ''), holder: isUS() ? ui.bh.trim() : upperNoMark(ui.bh) }; save();
     if (then) { go('/chat/' + then, 'replace'); setTimeout(() => reportDone(then), 350); toast('Đã lưu tài khoản', 'Đã gửi thông tin thanh toán cho người nhờ.', { emoji: '✅' }); }
     else { toast('Đã lưu tài khoản', S.me.bank.bank + ' ···· ' + S.me.bank.no.slice(-4), { emoji: '✅' }); back('/me'); }
   };
@@ -1117,8 +1189,8 @@
   });
   document.addEventListener('input', e => {
     const t = e.target;
-    if (t.dataset.money) { const n = +t.value.replace(/\D/g, '').slice(0, 9); ui[t.dataset.money] = n; t.value = n ? n.toLocaleString('vi-VN') : ''; refresh(); return; }
-    if (t.dataset.price) { const [i, j] = t.dataset.price.split('|').map(Number); const n = +t.value.replace(/\D/g, '').slice(0, 9); ui.draft[i].prices[j][0] = n; t.value = n ? n.toLocaleString('vi-VN') : ''; return; }
+    if (t.dataset.money) { const n = +t.value.replace(/\D/g, '').slice(0, 9); ui[t.dataset.money] = fromDisp(n); t.value = n ? n.toLocaleString(loc()) : ''; refresh(); return; }
+    if (t.dataset.price) { const [i, j] = t.dataset.price.split('|').map(Number); const n = +t.value.replace(/\D/g, '').slice(0, 9); ui.draft[i].prices[j][0] = fromDisp(n); t.value = n ? n.toLocaleString(loc()) : ''; return; }
     if (t.dataset.note) { ui.draft[+t.dataset.note].note = t.value; return; }
     if (t.dataset.m) {
       let v = t.type === 'checkbox' ? t.checked : t.value;
@@ -1138,6 +1210,7 @@
   });
 
   /* ---------- khởi động ---------- */
+  applyLang();
   expireCheck(true);
   setInterval(expireCheck, 1000);
   if (!location.hash) location.replace('#' + (S.authed ? '/home' : '/welcome'));

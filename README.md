@@ -20,6 +20,7 @@ Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**.
 | `index.html` | Khung trang, khai báo để chạy toàn màn hình trên iPhone |
 | `app.css` | Toàn bộ giao diện (màu, chữ, nút, thẻ, thanh dưới kiểu kính) |
 | `app.js` | Các màn hình, luồng và giả lập phía bên kia |
+| `i18n.js` | **Bản dịch tiếng Anh** (VI → EN) chạy khi bật English. Thêm câu mới trong `app.js` thì thêm bản dịch vào đây |
 | `data.js` | **Dữ liệu mẫu**: danh mục dịch vụ, người làm, người nhờ, việc quanh đây. Sửa ở đây để đổi nội dung |
 | `manifest.webmanifest`, `icons/` | Tên app và biểu tượng khi thêm vào màn hình chính |
 
@@ -38,11 +39,12 @@ Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**.
 - **Chưa thấy tiền (bạn đi làm)**: đơn Mua hộ của Anh Long → Chưa thấy tiền → Tua nhanh 15 phút → có Nhắn người nhờ / Khiếu nại / Đã nhận tiền.
 - **Chưa thấy tiền (bạn đi nhờ)**: đơn Khiêng tủ của **Quốc Bảo** → Thanh toán → gửi bill → anh ấy báo chưa thấy tiền → Gửi lại bill.
 - **Báo cáo và chặn**: trong chat bấm nút ba chấm → Báo cáo (chọn lý do, có thể chặn luôn) hoặc Chặn. Người bị chặn biến mất khỏi Hoạt động và kết quả tìm. Bỏ chặn ở Cá nhân → Người đã chặn.
+- **Ngôn ngữ và khu vực**: màn chào có nút đổi Tiếng Việt / English. Cá nhân → Ngôn ngữ và khu vực để chọn thêm khu vực: Việt Nam (đ, km, VietQR/ngân hàng) hoặc United States (USD, dặm, Zelle/Venmo/Cash App/PayPal). Tiền mặt luôn có. Giá quy đổi tạm (5.000đ ≈ 1$), địa điểm mẫu vẫn ở Hà Nội.
 - **Cá nhân**: bật/tắt Nhận việc, sửa dịch vụ nhiều đơn vị giá, tài khoản nhận tiền, đặt lại dữ liệu demo.
 
 ## Ghi chú
 
 - Trạng thái lưu trong trình duyệt của từng máy (localStorage). App mở từ màn hình chính có bộ nhớ riêng, tách với Safari.
 - Muốn làm lại từ đầu: Cá nhân → **Đặt lại dữ liệu demo** (bấm 2 lần).
-- Chưa làm trong demo: gửi ảnh, xác minh CCCD, gói trả phí, trang thu nhập, lịch sử tìm kiếm, bản đồ.
+- Chưa làm trong demo: gửi ảnh, xác minh giấy tờ, gói trả phí, trang thu nhập, lịch sử tìm kiếm, bản đồ.
 - Lời nhờ, chốt đơn và việc đăng có đồng hồ 15 phút thật: để máy lâu rồi mở lại sẽ thấy đơn đã hết giờ. Bấm Đặt lại dữ liệu demo để có đơn mới.
