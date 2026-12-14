@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.8 · 14/12 · Đa ngôn ngữ, đa khu vực';
+  const VERSION = '1.9 · 14/12 · Trang web công khai';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -139,7 +139,7 @@
   function load() { try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 1) return x; } catch (e) { } return fresh(); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   S = load(); S.blocked = S.blocked || []; S.reports = S.reports || [];
-  { const nl = String(navigator.language || 'vi').toLowerCase(); if (!S.lang) S.lang = nl.startsWith('vi') ? 'vi' : 'en'; if (!S.region) S.region = nl === 'en-us' ? 'US' : 'VN'; }
+  { const nl = String(navigator.language || 'vi').toLowerCase(); let wp = {}; try { wp = JSON.parse(localStorage.getItem('nhoti-web-prefs') || '{}') || {}; } catch (e) { } if (!S.lang) S.lang = wp.lang || (nl.startsWith('vi') ? 'vi' : 'en'); if (!S.region) S.region = wp.region || (nl === 'en-us' ? 'US' : 'VN'); }
   ctx = S.ctx;
   const convo = id => S.convos.find(c => c.id === id);
   const person = pid => PEOPLE[pid] || { name: '?', color: '#eee', star: 5, reviews: 0 };
@@ -756,8 +756,8 @@
     // trạng thái ghim
     const S2 = pinAct(c);
     const subline = c.st === 'working' ? 'Đang làm · ' + esc(c.when) : c.st === 'paid' ? 'Hoàn thành' : esc(c.when) + ' · ' + esc(c.place);
-    const pin = `<div class="pin"><button class="row" data-a="togglePin" style="width:100%;gap:12px;padding:12px 14px;border:none;background:none;text-align:left">${svcIco(c.s, 44, !['cancelled', 'declined', 'declinedMe', 'notChosen', 'expired'].includes(c.st))}<span class="col grow" style="min-width:0;gap:2px"><b class="ell" style="font-size:16px">${esc(c.title)}</b><span class="t-xs ell">${subline}</span></span><span class="price">${k(total(c))}</span>${ic(ui.pinOpen ? 'chevU' : 'chevD', 20)}</button>
-      ${ui.pinOpen ? `<div class="col gap8" style="padding:4px 14px 14px;border-top:1px dashed var(--line)"><div class="kv mt8"><span>Việc</span><span>${esc(c.desc || c.title)}</span></div><div class="kv"><span>Khi nào</span><span>${esc(c.when)}</span></div><div class="kv"><span>Ở đâu</span><span>${['working', 'reported', 'billSent', 'paid'].includes(c.st) ? esc(c.addr) : esc(c.place) + '<br><span class="t-xs">Địa chỉ đầy đủ hiện khi hai bên chốt đơn</span>'}</span></div><div class="kv"><span>Giá</span><span>${vnd(unitP(c))} / ${esc(unitN(c))}${c.qty > 1 ? ' × ' + c.qty : ''}</span></div><div class="kv"><span>${A ? 'Người làm' : 'Người nhờ'}</span><span>★ ${star(p.star)}${p.verified ? ' · đã xác minh CCCD' : ''}</span></div></div>` : ''}
+    const pin = `<div class="pin"><button class="row" data-a="togglePin" style="width:100%;gap:12px;padding:12px 14px;border:none;background:none;text-align:left">${svcIco(c.s, 44, !['cancelled', 'declined', 'declinedMe', 'notChosen', 'expired'].includes(c.st))}<span class="col grow" style="min-width:0;gap:2px"><b class="ell" style="font-size:16px"${c.tu ? ' data-u="1"' : ''}>${esc(c.title)}</b><span class="t-xs ell">${subline}</span></span><span class="price">${k(total(c))}</span>${ic(ui.pinOpen ? 'chevU' : 'chevD', 20)}</button>
+      ${ui.pinOpen ? `<div class="col gap8" style="padding:4px 14px 14px;border-top:1px dashed var(--line)"><div class="kv mt8"><span>Việc</span><span${c.tu ? ' data-u="1"' : ''}>${esc(c.desc || c.title)}</span></div><div class="kv"><span>Khi nào</span><span>${esc(c.when)}</span></div><div class="kv"><span>Ở đâu</span><span>${['working', 'reported', 'billSent', 'paid'].includes(c.st) ? esc(c.addr) : esc(c.place) + '<br><span class="t-xs">Địa chỉ đầy đủ hiện khi hai bên chốt đơn</span>'}</span></div><div class="kv"><span>Giá</span><span>${vnd(unitP(c))} / ${esc(unitN(c))}${c.qty > 1 ? ' × ' + c.qty : ''}</span></div><div class="kv"><span>${A ? 'Người làm' : 'Người nhờ'}</span><span>★ ${star(p.star)}${p.verified ? ' · đã xác minh CCCD' : ''}</span></div></div>` : ''}
       ${S2 ? `<div class="act"><div class="msg"><span class="dot ${S2.dot || ''}"></span><span class="grow">${S2.text}</span>${S2.cd ? `<span class="t-xs b" style="color:var(--ink)" data-cd="${S2.cd}"></span>` : ''}</div>${S2.btns && S2.btns.length ? `<div class="${S2.btns.length > 1 ? 'g2' : 'col'}">${S2.btns.map(b => `<button class="btn sm ${b[1]}" data-a="${b[2]}" data-v="${c.id}">${b[0]}</button>`).join('')}</div>` : ''}</div>` : ''}</div>`;
     const msgs = c.msgs.map((m, i) => msgHtml(c, m, i)).join('') + (typing[c.id] ? '<div class="typing"><i></i><i></i><i></i></div>' : '');
     const qrs = quickReplies(c);
@@ -1021,7 +1021,7 @@
   A.emailNext = () => { if (!(/.+@.+\..+/.test(ui.em || '') && (ui.pw || '').length >= 8)) return; S.pendingEmail = ui.em.trim(); go('/otp'); };
   A.otpNext = () => { if ((ui.otp || '').length < 6) return; go('/name'); };
   A.resend = () => { ui.rs = Date.now() + 42000; toast('Đã gửi lại mã', S.pendingEmail, { emoji: '✉️' }); refresh(); };
-  A.finishName = () => { const n = (ui.nm || '').trim(); if (n.length < 2) return; S.me.name = n; S.me.email = S.pendingEmail || 'ban@gmail.com'; S.authed = true; save(); stack = []; go('/home', 'tab'); setTimeout(() => toast('Chào ' + n + ' 👋', 'Bạn có 3 việc cần xem trong Hoạt động.', { emoji: '🙌', go: '/activity' }), 600); };
+  A.finishName = () => { const n = (ui.nm || '').trim(); if (n.length < 2) return; S.me.name = n; S.me.email = S.pendingEmail || 'ban@gmail.com'; S.authed = true; save(); stack = []; go('/home', 'tab'); setTimeout(consumeHandoff, 300); setTimeout(() => toast('Chào ' + n + ' 👋', 'Bạn có 3 việc cần xem trong Hoạt động.', { emoji: '🙌', go: '/activity' }), 600); };
   A.forgotNext = () => { const st = ui.step || 1; if (st < 3) { ui.step = st + 1; refresh(); } else { toast('Đã đổi mật khẩu', 'Đăng nhập bằng mật khẩu mới nhé.', { emoji: '🔒' }); back('/email'); } };
   A.forgotBack = () => { ui.step = (ui.step || 2) - 1; refresh(); };
   A.toggleMode = () => { ctx.mode = ctx.mode === 'nguoi' ? 'viec' : 'nguoi'; save(); if (cur.name === 'results') go('/results/' + cur.id + '?q=' + encodeURIComponent(cur.q.q || ''), 'replace'); else refresh(); };
@@ -1041,15 +1041,16 @@
   };
   A.setWhen = (w) => { ctx.when = w; save(); refresh(); };
   A.setPfSvc = (s) => { ui.pfSvc = s; refresh(); };
-  A.request = (v) => {
+  A.request = (v, ov) => {
     const [pid, sid] = v.split('|'); const p = person(pid); const sv = p.services.find(x => x.s === sid) || p.services[0];
     const exist = S.convos.find(c => c.role === 'A' && c.pid === pid && ['sent', 'accepted', 'proposed', 'working', 'reported', 'billSent'].includes(c.st));
     if (exist) { toast('Bạn đang có đơn với ' + p.name, 'Mở lại trò chuyện', { pid, go: '/chat/' + exist.id }); go('/chat/' + exist.id); return; }
-    const q = ctx.q && matchService(ctx.q) === sv.s ? cleanQ(ctx.q) : CAT[sv.s].name;
-    const when = ctx.when || 'Ngay bây giờ';
-    const c = { id: nid('c'), role: 'A', pid, s: sv.s, title: q.charAt(0).toUpperCase() + q.slice(1), desc: q, units: clone(sv.prices), ui: 0, qty: 1, when, place: AREA, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'sent', deadline: Date.now() + 15 * 60000, t: Date.now(), msgs: [] };
+    const q = (ov && ov.q) || (ctx.q && matchService(ctx.q) === sv.s ? cleanQ(ctx.q) : CAT[sv.s].name);
+    const when = (ov && ov.when) || ctx.when || 'Ngay bây giờ';
+    const c = { id: nid('c'), role: 'A', pid, s: sv.s, tu: ov && ov.q ? 1 : 0, title: q.charAt(0).toUpperCase() + q.slice(1), desc: q, units: clone(sv.prices), ui: 0, qty: 1, when, place: AREA, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'sent', deadline: Date.now() + 15 * 60000, t: Date.now(), msgs: [] };
     sys(c, 'Bạn đã gửi lời nhờ cho ' + p.name);
-    addMsg(c, 'me', `Mình cần ${q.toLowerCase()} ${when.toLowerCase()}, ${k(sv.prices[0][0])}/${sv.prices[0][1]} nhé. Bạn tới được không?`);
+    if (ov && ov.q) { addMsg(c, 'me', ov.q); c.msgs[c.msgs.length - 1].u = 1; addMsg(c, 'me', `${when}, ${k(sv.prices[0][0])}/${sv.prices[0][1]} nhé. Bạn tới được không?`); }
+    else addMsg(c, 'me', `Mình cần ${q.toLowerCase()} ${when.toLowerCase()}, ${k(sv.prices[0][0])}/${sv.prices[0][1]} nhé. Bạn tới được không?`);
     S.convos.unshift(c); save(); go('/chat/' + c.id);
   };
   A.findOther = (id) => { const c = convo(id); go('/results/' + c.s); };
@@ -1209,6 +1210,20 @@
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.enter) { e.preventDefault(); const fn = A[e.target.dataset.enter]; if (fn) fn(); }
   });
 
+  /* ---------- nhận yêu cầu từ trang web công khai (web.html) ---------- */
+  function consumeHandoff() {
+    if (!S || !S.authed) return;
+    let h = null; try { h = JSON.parse(localStorage.getItem('nhoti-handoff') || 'null'); } catch (e) { }
+    if (!h) return;
+    try { localStorage.removeItem('nhoti-handoff'); } catch (e) { }
+    if (Date.now() - (h.t || 0) > 3600000) return;
+    if (h.type === 'job') { if (D.jobs.some(j => j.id === h.id)) { stack = ['/home']; go('/job/' + h.id); } return; }
+    if (!PEOPLE[h.pid] || isBlocked(h.pid)) return;
+    const p = person(h.pid); if (!p.services || !p.services.some(x => x.s === h.sid)) h.sid = p.services[0].s;
+    stack = ['/home']; location.replace('#/home');
+    setTimeout(() => A.request(h.pid + '|' + h.sid, { q: h.q ? h.q.charAt(0).toUpperCase() + h.q.slice(1) : '', when: h.when }), 60);
+  }
+
   /* ---------- khởi động ---------- */
   applyLang();
   expireCheck(true);
@@ -1216,5 +1231,6 @@
   if (!location.hash) location.replace('#' + (S.authed ? '/home' : '/welcome'));
   stack = [location.hash.slice(1)];
   render('fade');
+  setTimeout(consumeHandoff, 120);
   window.__nhoti = { S: () => S, go };
 })();

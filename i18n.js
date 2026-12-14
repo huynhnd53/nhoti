@@ -113,3 +113,57 @@ window.NHOTI_EN_RULES = [
   [/(\d+) người đã bấm Để tôi/g, '$1 tapped I\'ll do it']
 ];
 window.NHOTI_EN_POST = [[/\b1 người/g, '1 person'], [/(\d+) người/g, '$1 people']];
+Object.assign(window.NHOTI_EN, {"kết nối":"connections","Nhận xét":"Reviews",
+"Xem người làm quanh bạn, bấm Nhờ là có người tới. Hoặc nhận việc nhỏ gần nhà để kiếm thêm.": "See who's nearby and tap Ask, and someone is on the way. Or take small jobs near home for extra income.",
+"Có việc nhỏ cần làm ngay?": "Got a small job that needs doing right now?",
+"Bấm Nhờ, người ở gần tới trong 15 phút. Trả tiền trực tiếp cho người làm, Nhờ Tí không giữ tiền và không thu phí.": "Tap Ask and someone nearby arrives within 15 minutes. You pay the worker directly. Nhờ Tí never holds your money or charges a fee.",
+"Tôi muốn nhận việc": "I want to take jobs",
+"Đăng việc trong app": "Post a job in the app",
+"Bản demo bấm thử. Người làm và địa điểm đều là dữ liệu mẫu.": "Clickable demo. People and places are sample data.",
+"Bạn cần gì?": "What do you need?",
+"Mô tả việc": "Describe the job",
+"Vd: Khiêng tủ 2 cánh lên tầng 3, không có thang máy": "e.g. Carry a 2-door wardrobe up to the 3rd floor, no elevator",
+"Người làm xác nhận trước, bạn chưa mất gì.": "The worker confirms first, so you've lost nothing yet.",
+"Trả trực tiếp cho người làm sau khi xong. Nhờ Tí không giữ tiền.": "You pay the worker directly when it's done. Nhờ Tí never holds your money.",
+"Yêu cầu của bạn được giữ lại. Đăng nhập hoặc tạo tài khoản xong, app gửi đi ngay, không phải gõ lại.": "Your request is saved. Once you log in or sign up, the app sends it right away, no retyping.",
+"Bạn đã đăng nhập. Mở app, Nhờ Tí gửi yêu cầu này đi ngay.": "You're logged in. Open the app and Nhờ Tí sends this request right away.",
+"Đăng nhập hoặc tạo tài khoản": "Log in or sign up",
+"Đăng nhập để nhận việc này": "Log in to take this job",
+"Tiếp tục trong app để nhận việc này": "Continue in the app to take this job",
+"Mở app và gửi": "Open the app and send",
+"Để sau": "Later",
+"Bản demo sẽ mở app trong khung điện thoại.": "The demo opens the app in a phone frame.",
+"Nhận việc kiếm tiền": "Earn by taking jobs",
+"Đăng nhập": "Log in",
+"Mở app": "Open app",
+"Việc đang cần người": "Jobs needing someone",
+"Phù hợp nhất": "Best match",
+"Gần nhất": "Nearest",
+"Giá thấp nhất": "Lowest price",
+"Đánh giá cao": "Top rated",
+"Xem hồ sơ": "View profile",
+"Sao chép link": "Copy link",
+"Đã sao chép link": "Link copied",
+"Chưa có ai khớp bộ lọc này": "No one matches these filters",
+"Thử bỏ bớt bộ lọc, hoặc đăng việc trong app để người làm tìm đến bạn.": "Try removing a filter, or post a job in the app so workers come to you.",
+"Chưa có việc nào ở mục này": "No jobs in this category yet",
+"Đăng nhập app để xem việc mới ngay khi có.": "Log in to the app to see new jobs as soon as they appear.",
+"Không tìm thấy trang này": "Page not found",
+"Link có thể đã đổi hoặc người này đã tắt nhận việc.": "The link may have changed, or this person has stopped taking jobs.",
+"Về trang Khám phá": "Back to Explore",
+"Gõ việc cần thuê, vd: khiêng tủ": "What do you need done? e.g. move a wardrobe",
+"Nhờ Tí – xem người làm việc nhỏ quanh bạn": "Nhờ Tí – see who does small jobs near you"
+});
+window.NHOTI_EN_RULES.unshift(
+  [/Gửi lời nhờ cho (.+)/g, 'Send a request to $1'],
+  [/^\s*Giá của (.+)\s*$/g, "$1's price"],
+  [/^\s*Nhờ (.+) ngay\s*$/g, 'Ask $1 now'],
+  [/^\s*Đăng nhập để nhờ (.+)\s*$/g, 'Log in to ask $1'],
+  [/^\s*Tiếp tục trong app để nhờ (.+)\s*$/g, 'Continue in the app to ask $1'],
+  [/^\s*Dịch vụ của (.+) · (\d+)\s*$/g, "$1's services · $2"],
+  [/^\s*(\d+) người quanh (.+)\s*$/g, '$1 workers near $2'],
+  [/^\s*(\d+) việc quanh (.+)\s*$/g, '$1 jobs near $2']
+);
+window.NHOTI_EN_RULES.unshift(
+  [/\b1 phút trước/g, '1 minute ago'], [/\b1 giờ trước/g, '1 hour ago'], [/\b1 ngày trước/g, '1 day ago'], [/\b1 tuần trước/g, '1 week ago']
+);
