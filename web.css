@@ -170,3 +170,14 @@ svg[fill="#121212"]{fill:var(--lime)}
 .logo{white-space:nowrap}
 @media (max-width:640px){.hd-i[data-a="region"]{display:none}.hd-s{min-width:0}}
 @media (max-width:420px){.logo span:last-child{display:none}}
+
+.sim{max-width:880px;margin:0 auto;padding:0 24px 72px}
+.sim .nm.sm{margin:0 0 14px}
+.sim-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sim-c{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(10,10,11,.45);border:1px solid rgba(255,255,255,.1);text-decoration:none;color:#fff;min-width:0}
+.sim-c:hover{border-color:var(--lime);background:rgba(10,10,11,.6)}
+.sim-c .av2{border-width:0}
+.sim-c .col{display:flex;flex-direction:column;min-width:0;gap:2px}
+.sim-c b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sim-c .mut{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:760px){.sim-g{grid-template-columns:repeat(2,minmax(0,1fr))}.sim{padding-bottom:96px}}

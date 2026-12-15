@@ -148,6 +148,11 @@
   }
 
   /* ---------- Hồ sơ công khai ---------- */
+  function similarHtml(id) {
+    const me = PEOPLE[id]; const mine = new Set(me.services.map(x => x.s));
+    const list = workers().filter(w => w.id !== id).map(w => ({ w, n: w.p.services.filter(x => mine.has(x.s)).length })).sort((a, b) => b.n - a.n || b.w.p.star - a.w.p.star).slice(0, 6);
+    return `<section class="sim"><h2 class="nm sm">Hồ sơ tương tự</h2><div class="sim-g">${list.map(({ w }) => `<a class="sim-c" href="#/u/${slugOf(w.id)}">${avatar2(w.p, 48)}<span class="col"><b>${esc(w.p.name)}</b><span class="mut">@${slugOf(w.id)}</span></span></a>`).join('')}</div></section>`;
+  }
   function pageProfile(slug, q) {
     const id = SLUG[slug]; if (!id || blocked().includes(id)) return pageNotFound();
     const p = PEOPLE[id]; const sid0 = q.s && p.services.some(x => x.s === q.s) ? q.s : p.services[0].s;
@@ -177,6 +182,7 @@
           <div class="lnk big">${LOGO}<span class="grow">nhoti.vn/${slugv}</span><button class="icon-btn" data-a="copy" data-v="${slugv}" aria-label="Sao chép link">${ic('copy', 16)}</button></div>
           <button class="btn lime lg" data-a="openReq" data-v="${W.pf.sid}" style="margin-top:14px">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button></div></aside>
       <section class="pp"><nav class="ptabs">${[['jobs', 'Việc nhận'], ['area', 'Khu vực'], ['soc', 'Mạng xã hội']].map(([t, l]) => `<button class="${tab === t ? 'on' : ''}" data-a="ptab" data-v="${t}">${l}</button>`).join('')}</nav>${body}</section></main>
+      ${similarHtml(id)}
       <div class="mbar"><button class="btn lime lg" data-a="openReq" data-v="${W.pf.sid}">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button></div>${footer()}`;
   }
   function pageNotFound() { return `${header(false)}<main class="page"><div class="empty" style="margin:80px 0"><span class="emo" style="font-size:40px">🤷</span><b>Không tìm thấy trang này</b><span class="mut">Link có thể đã đổi hoặc người này đã tắt nhận việc.</span><a class="btn lime sm" href="#/explore">Về trang Khám phá</a></div></main>${footer()}`; }

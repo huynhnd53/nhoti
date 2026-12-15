@@ -208,3 +208,4 @@ window.NHOTI_EN_RULES.unshift(
   [/^\s*(\S+) \/ tháng\s*$/g, '$1 / month']
 );
 Object.assign(window.NHOTI_EN, {" / tháng": " / month"});
+Object.assign(window.NHOTI_EN, {"Hồ sơ tương tự": "Similar profiles"});
