@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.10 · 15/12 · Web kiểu Konect';
+  const VERSION = '1.11 · 15/12 · ID, thu nhập, Premium';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -176,7 +176,7 @@
     else { const i = stack.lastIndexOf(h); if (i >= 0) { stack = stack.slice(0, i + 1); anim = 'back'; } else { stack.push(h); anim = 'fwd'; } }
     ui = {}; render(anim);
   }
-  window.addEventListener('hashchange', onRoute);
+  window.addEventListener('hashchange', () => { onRoute(); try { if (S && S.authed && localStorage.getItem('nhoti-handoff')) setTimeout(consumeHandoff, 300); } catch (e) { } });
 
   /* ---------- vẽ ---------- */
   let cur = null;
@@ -862,23 +862,92 @@
       <div class="foot"><button class="btn pri lg" data-a="sendReview" data-v="${c.id}" ${v ? '' : 'disabled'}>Gửi đánh giá</button><button class="link" style="align-self:center" data-back="/activity">Để sau</button></div>`;
   };
 
+
+  /* ---------- Gói trả phí: giới hạn lượt chủ động ---------- */
+  const FREE_LIMIT = 3;
+  const dkey = (t) => { const d = t ? new Date(t) : new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const usedToday = () => (S.usage && S.usage.d === dkey()) ? S.usage.n : 0;
+  const isPrem = () => !!(S.me && S.me.premium);
+  const premPrice = () => isUS() ? '$7.99' : '199.000đ';
+  function gate() { if (isPrem() || usedToday() < FREE_LIMIT) return true; openSheet('limit'); return false; }
+  function spend() { if (isPrem()) return; S.usage = { d: dkey(), n: usedToday() + 1 }; }
+  const ID_TYPES = [['id', 'Căn cước / ID card'], ['pp', 'Hộ chiếu / Passport'], ['dl', 'Bằng lái / Driver licence']];
+  const idDone = () => S.me.idv && S.me.idv.st === 'ok';
+  if (S.me && S.me.idv && S.me.idv.st === 'review') S.me.idv.st = 'ok';
+
+  /* Thu nhập: gom các đơn mình làm đã được trả, cộng thêm lịch sử mẫu để biểu đồ không trống */
+  const INC_SEED_DAY = [0, 240000, 0, 180000, 360000, 120000, 0];     // 7 ngày trước (từ xa tới gần, không gồm hôm nay)
+  const INC_SEED_WEEK = [820000, 1150000, 640000, 1380000];            // 4 tuần trước đó
+  function incomeData(mode) {
+    const paid = S.convos.filter(c => c.role === 'B' && c.st === 'paid');
+    const now = new Date(); const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const D1 = 86400000; const bars = [];
+    if (mode === 'day') {
+      for (let i = 6; i >= 0; i--) { const a = day0 - i * D1; const sum = paid.filter(c => c.t >= a && c.t < a + D1).reduce((x, c) => x + total(c), 0) + (i > 0 ? INC_SEED_DAY[6 - i] : 0); bars.push({ l: i === 0 ? 'Nay' : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(a).getDay()], v: sum }); }
+    } else {
+      for (let w = 4; w >= 0; w--) { const a = day0 - (w * 7 + 6) * D1, b = a + 7 * D1; const sum = paid.filter(c => c.t >= a && c.t < b).reduce((x, c) => x + total(c), 0) + (w > 0 ? INC_SEED_WEEK[4 - w] : 0); bars.push({ l: w === 0 ? 'Tuần này' : w + ' tuần trước', v: sum }); }
+    }
+    const jobs = paid.filter(c => c.t >= day0 - (mode === 'day' ? 6 : 34) * D1).sort((a, b) => b.t - a.t);
+    return { bars, jobs, sum: bars.reduce((x, b) => x + b.v, 0) };
+  }
+
   /* Cá nhân */
   SCR.me = () => {
     const me = S.me;
     const li = (icon, label, right, act) => `<button class="li" ${act} style="width:100%;border-left:none;border-right:none;border-bottom:none;background:none;text-align:left">${ic(icon, 20)}<span class="grow">${label}</span>${right}</button>`;
     return `<div class="body pad" style="padding-top:calc(var(--st) + 20px);padding-bottom:16px">
-      <div class="row" style="gap:14px">${av('me', 64)}<div class="col grow gap4"><span class="h-lg">${esc(me.name)}</span><span class="t-sm">${esc(me.email)} · ★ 4,8</span></div></div>
+      <div class="row" style="gap:14px">${av('me', 64)}<div class="col grow gap4"><span class="h-lg row" style="gap:6px">${esc(me.name)}${idDone() ? vbadge(20) : ''}${isPrem() ? premium(20) : ''}</span><span class="t-sm">${esc(me.email)} · ★ 4,8</span></div></div>
       <div class="row mt20" style="gap:12px;padding:16px;border-radius:24px;background:var(--ink);color:#fff"><span class="col grow gap4"><b style="font-size:16px">Sẵn sàng nhận việc</b><span class="t-xs" style="color:#D9D9D4">${me.working ? 'Bạn đang hiện trong kết quả tìm người và được báo việc mới quanh đây' : 'Đang tắt · bạn không nhận lời nhờ mới'}</span></span><button class="sw${me.working ? ' on' : ''}" data-a="toggleWorking" aria-label="Bật tắt nhận việc"></button></div>
       <div class="card mt12" style="padding:14px 16px"><div class="row"><b class="grow" style="font-size:16px">Dịch vụ của bạn</b><button class="link" data-go="/services">Sửa</button></div><div class="col mt8">${me.services.length ? me.services.map(sv => `<div class="row" style="gap:10px;padding:8px 0;border-top:1px solid var(--line)"><span class="emo" style="font-size:20px">${CAT[sv.s].icon}</span><span class="grow s" style="font-size:14px">${esc(CAT[sv.s].name)}</span><span class="t-sm" style="color:var(--ink)">${sv.prices.map(p => k(p[0]) + '/' + p[1]).join(' · ')}</span></div>`).join('') : '<span class="t-sm">Chưa có dịch vụ nào. Thêm để người quanh đây tìm thấy bạn.</span>'}</div></div>
       <div class="card list mt12" style="overflow:hidden">${li('card', 'Tài khoản nhận tiền', `<span class="t-sm s" style="color:var(--ink)">${me.bank ? esc(me.bank.bank) + ' ···· ' + esc(me.bank.no.slice(-4)) : 'Chưa thêm'}</span>${ic('chevR', 16)}`, 'data-go="/bank"')}
-      ${li('shield', 'Xác minh CCCD', '<span class="btn sm out auto" style="height:36px">Xác minh</span>', 'data-a="soon" data-v="Xác minh CCCD"')}
-      ${li('crown', 'Gói trả phí', '<span class="btn sm out auto" style="height:36px">Nâng cấp</span>', 'data-a="soon" data-v="Gói trả phí"')}
+      ${li('card', 'Thu nhập', ic('chevR', 16), 'data-go="/income"')}
+      ${li('shield', 'Xác minh ID / Passport', idDone() ? '<span class="pill lime" style="height:28px">Đã xác minh</span>' : (S.me.idv ? '<span class="t-sm s" style="color:var(--ink)">Đang kiểm tra</span>' : '<span class="btn sm out auto" style="height:36px">Xác minh</span>'), 'data-go="/verify"')}
+      ${li('crown', 'Gói trả phí', isPrem() ? '<span class="pill lime" style="height:28px">Premium</span>' : `<span class="t-sm s" style="color:var(--ink)">Còn ${Math.max(0, FREE_LIMIT - usedToday())}/${FREE_LIMIT} lượt hôm nay</span>${ic('chevR', 16)}`, 'data-go="/premium"')}
       ${li('check', 'Chỉ nhận việc từ người đã xác minh', `<span class="sw${me.verifiedOnly ? ' on' : ''}"></span>`, 'data-a="toggleVerified"')}
       ${S.blocked.length ? li('x', 'Người đã chặn', `<span class="t-sm s" style="color:var(--ink)">${S.blocked.length}</span>${ic('chevR', 16)}`, 'data-a="openSheetBtn" data-v="blocked"') : ''}
       ${li('globe', 'Ngôn ngữ và khu vực', `<span class="t-sm s" style="color:var(--ink)">${S.lang === 'en' ? 'English' : 'Tiếng Việt'} · ${S.region === 'US' ? 'United States' : 'Việt Nam'}</span>${ic('chevR', 16)}`, 'data-a="openSheetBtn" data-v="lang"')}
       ${li('history', 'Lịch sử việc', ic('chevR', 16), 'data-a="history"')}</div>
       <div class="card list mt12" style="overflow:hidden">${li('info', 'Về bản demo này', ic('chevR', 16), 'data-a="openSheetBtn" data-v="about"')}${li('clock', 'Tua nhanh 15 phút', '<span class="t-xs">để thử hết giờ</span>', 'data-a="ff"')}${li('refresh', 'Đặt lại dữ liệu demo', '', 'data-a="reset"')}${li('logout', 'Đăng xuất', '', 'data-a="logout"')}</div><p class="t-xs center mt16">Bản demo ${VERSION}</p></div>
       ${tabbar('me')}`;
+  };
+
+
+  /* Xác minh ID / Passport (tự nguyện) */
+  SCR.verify = () => {
+    const v = S.me.idv;
+    if (v && v.st === 'ok') return `${top('Xác minh ID / Passport', { fb: '/me' })}<div class="body pad" style="padding-top:24px"><div class="col" style="align-items:center;text-align:center;gap:12px"><span class="ico lime" style="width:72px;height:72px;border-radius:99px">${ic('shield', 34)}</span><h2 class="h-lg" style="margin:0">Bạn đã được xác minh</h2><p class="t-sm" style="margin:0">Huy hiệu ${vbadge(16)} hiện cạnh tên bạn ở trang cá nhân, kết quả tìm người và trong cuộc trò chuyện. Giấy tờ chỉ dùng để đối chiếu, không hiện cho ai.</p></div></div><div class="foot"><button class="btn pri lg" data-back="/me">Xong</button></div>`;
+    if (v && v.st === 'review') return `${top('Xác minh ID / Passport', { fb: '/me' })}<div class="body pad" style="padding-top:40px"><div class="col" style="align-items:center;text-align:center;gap:12px"><span class="ico lime" style="width:72px;height:72px;border-radius:99px">${ic('clock', 34)}</span><h2 class="h-lg" style="margin:0">Đang kiểm tra</h2><p class="t-sm" style="margin:0">Thường mất vài phút. Có kết quả, bạn sẽ được báo.</p></div></div>`;
+    const t = ui.vt || 'id'; const need = t === 'pp' ? 1 : 2; const got = (ui.vf || 0);
+    const slot = (i, label) => `<button class="card row" data-a="vShot" data-v="${i}" style="padding:14px 16px;gap:12px;width:100%;text-align:left;border:1.5px ${got > i ? 'solid var(--ink)' : 'dashed var(--line)'}"><span class="ico ${got > i ? 'lime' : ''}" style="width:44px;height:44px;border-radius:14px;background:${got > i ? '' : 'var(--soft)'}">${ic(got > i ? 'check' : 'plus', 20)}</span><span class="col grow gap4"><b style="font-size:15px">${label}</b><span class="t-xs">${got > i ? 'Đã chụp (ảnh mẫu)' : 'Bấm để chụp'}</span></span></button>`;
+    const selfie = ui.vs;
+    return `${top('Xác minh ID / Passport', { fb: '/me' })}<div class="body pad" style="padding-top:10px;padding-bottom:16px"><p class="t-sm" style="margin:0">Không bắt buộc. Xác minh xong bạn có huy hiệu ${vbadge(16)}, dễ được tin và được nhờ nhiều hơn. Giấy tờ nước nào cũng được.</p>
+      <p class="lbl mt16">Loại giấy tờ</p><div class="col gap8">${ID_TYPES.map(([id, l]) => `<button class="radio${t === id ? ' on' : ''}" data-a="vType" data-v="${id}"><i></i>${l}</button>`).join('')}</div>
+      <p class="lbl mt16">Ảnh giấy tờ</p><div class="col gap8">${slot(0, t === 'pp' ? 'Trang có ảnh' : 'Mặt trước')}${need > 1 ? slot(1, 'Mặt sau') : ''}${`<button class="card row" data-a="vSelfie" style="padding:14px 16px;gap:12px;width:100%;text-align:left;border:1.5px ${selfie ? 'solid var(--ink)' : 'dashed var(--line)'}"><span class="ico ${selfie ? 'lime' : ''}" style="width:44px;height:44px;border-radius:14px;background:${selfie ? '' : 'var(--soft)'}">${ic(selfie ? 'check' : 'plus', 20)}</span><span class="col grow gap4"><b style="font-size:15px">Ảnh chân dung</b><span class="t-xs">${selfie ? 'Đã chụp (ảnh mẫu)' : 'Để đối chiếu với giấy tờ'}</span></span></button>`}</div>
+      <p class="t-xs mt16">Ảnh chỉ dùng để đối chiếu một lần và được giữ kín. Bản demo không gửi ảnh đi đâu.</p></div>
+      <div class="foot"><button class="btn pri lg" data-a="vSubmit" ${got >= need && selfie ? '' : 'disabled'}>Gửi để kiểm tra</button></div>`;
+  };
+
+  /* Thu nhập theo ngày / tuần */
+  SCR.income = () => {
+    const mode = ui.im || 'day'; const d = incomeData(mode); const max = Math.max(1, ...d.bars.map(b => b.v));
+    const bars = d.bars.map((b, i) => `<div class="col grow" style="align-items:center;gap:6px;min-width:0"><span class="t-xs" style="font-size:11px;height:14px">${b.v ? k(b.v).replace(/\.000đ$/, 'k') : ''}</span><div style="width:100%;height:120px;display:flex;align-items:flex-end"><div style="width:100%;border-radius:10px 10px 4px 4px;height:${Math.max(4, Math.round(b.v / max * 120))}px;background:${i === d.bars.length - 1 ? 'var(--lime)' : 'var(--ink)'};opacity:${b.v ? 1 : .15}"></div></div><span class="t-xs" style="font-size:11px;white-space:nowrap">${b.l}</span></div>`).join('');
+    const list = d.jobs.length ? d.jobs.map(c => `<div class="row" style="gap:12px;padding:12px 0;border-top:1px solid var(--line)"><span class="col grow gap4"><b style="font-size:15px">${esc(c.title)}</b><span class="t-xs">${esc(person(c.pid).name)} · ${hhmm(c.t)}</span></span><b>${k(total(c))}</b></div>`).join('') : '<p class="t-sm center mt12">Chưa có đơn nào hoàn thành trong khoảng này.</p>';
+    return `${top('Thu nhập', { fb: '/me' })}<div class="body pad" style="padding-top:10px;padding-bottom:16px">
+      <div class="seg"><button class="${mode === 'day' ? 'on' : ''}" data-a="incMode" data-v="day">7 ngày</button><button class="${mode === 'week' ? 'on' : ''}" data-a="incMode" data-v="week">5 tuần</button></div>
+      <div class="card mt16" style="padding:18px"><span class="t-sm">Tổng ${mode === 'day' ? '7 ngày qua' : '5 tuần qua'}</span><div class="h-x" style="margin:4px 0 0;font-size:34px;font-weight:700">${k(d.sum)}</div><div class="row mt16" style="gap:6px;align-items:flex-end">${bars}</div></div>
+      <p class="t-xs mt12">Chỉ tính đơn đã nhận đủ tiền. Tiền mặt tính khi bạn bấm đã nhận. Ứng dụng không giữ tiền của bạn. Các cột trước hôm nay có một phần là số mẫu.</p>
+      <div class="card mt12" style="padding:6px 16px 10px"><b style="font-size:16px;display:block;padding-top:10px">Đơn đã hoàn thành</b>${list}</div></div>${tabbar('me')}`;
+  };
+
+  /* Gói trả phí */
+  SCR.premium = () => {
+    const on = isPrem(); const left = Math.max(0, FREE_LIMIT - usedToday());
+    const perk = (t, sub) => `<div class="row" style="gap:12px;align-items:flex-start"><span class="ico lime" style="width:28px;height:28px;border-radius:99px;flex:none">${ic('check', 16)}</span><span class="col gap4"><b style="font-size:15px">${t}</b><span class="t-xs">${sub}</span></span></div>`;
+    return `${top('Gói trả phí', { fb: '/me' })}<div class="body pad" style="padding-top:10px;padding-bottom:16px">
+      <div class="col" style="padding:20px;border-radius:24px;background:var(--ink);color:#fff;gap:6px"><span class="row" style="gap:8px"><b style="font-size:22px">Premium</b>${premium(22)}</span><span style="font-size:32px;font-weight:700">${premPrice()}<span style="font-size:15px;font-weight:500"> / tháng</span></span><span class="t-xs" style="color:#D9D9D4">Dùng cho cả hai vai: người nhờ và người làm. Hủy lúc nào cũng được.</span></div>
+      <div class="col gap16 mt20">${perk('Không giới hạn lượt chủ động', 'Nhờ người, đăng việc, bấm “Để tôi” thoải mái.')}${perk('Huy hiệu Premium', 'Nổi bật hơn trong kết quả và trên trang cá nhân.')}${perk('Ưu tiên khi cần gấp', 'Lời nhờ của bạn được đẩy lên đầu danh sách của người nhận.')}</div>
+      <div class="card mt20" style="padding:14px 16px"><b style="font-size:15px">Gói miễn phí</b><p class="t-sm" style="margin:6px 0 0">${FREE_LIMIT} lượt chủ động mỗi ngày (nhờ người, đăng việc, bấm “Để tôi”). Nhận lời nhờ từ người khác luôn miễn phí. ${on ? '' : `Hôm nay bạn còn ${left}/${FREE_LIMIT} lượt.`}</p></div></div>
+      <div class="foot">${on ? `<button class="btn white lg" data-a="premOff">Hủy Premium</button>` : `<button class="btn pri lg" data-a="premOn">Dùng thử Premium · ${premPrice()}/tháng</button>`}<p class="t-xs center" style="margin:0">Bản demo: không thu tiền thật.</p></div>`;
   };
 
   /* Thiết lập dịch vụ */
@@ -992,6 +1061,8 @@
       <p class="lbl mt20">Khi nào</p><div class="row" style="flex-wrap:wrap;gap:8px">${['Ngay bây giờ', 'Tối nay', 'Ngày mai', 'Cuối tuần'].map(w => `<button class="chip${(ctx.when || 'Ngay bây giờ') === w ? ' on' : ''}" data-a="setWhen" data-v="${w}">${w}</button>`).join('')}</div></div>
       <div class="foot"><button class="btn pri lg" data-a="closeSheet">Xong</button></div>`;
   };
+  SHEETS.limit = () => `<div class="sbody center"><span class="ico lime" style="width:56px;height:56px;border-radius:99px;margin:0 auto">${ic('crown', 26)}</span><h2 class="h-lg mt12">Hôm nay bạn dùng hết ${FREE_LIMIT} lượt rồi</h2><p class="t-sm mt8">Gói miễn phí có ${FREE_LIMIT} lượt chủ động mỗi ngày. Lượt mới sẽ có lại vào ngày mai. Nhận lời nhờ từ người khác vẫn miễn phí.</p></div>
+    <div class="foot"><button class="btn pri lg" data-a="goPremium">Xem Premium · ${premPrice()}/tháng</button><button class="link" style="align-self:center" data-a="closeSheet">Để mai</button></div>`;
   SHEETS.about = () => `<div class="sbody"><h2 class="h-lg">Về bản demo này</h2><div class="col gap12 mt12 t-sm" style="color:var(--ink);font-size:15px">
     <p style="margin:0">Đây là bản bấm thử để kiểm tra trải nghiệm. Dữ liệu là dữ liệu mẫu cố định, không có máy chủ, không gửi tin nhắn hay tiền thật.</p>
     <p style="margin:0"><b>Phía bên kia là giả lập:</b> khi bạn nhờ ai, vài giây sau họ tự trả lời, gửi chốt đơn, báo xong, xác nhận tiền. Thu Hà luôn từ chối. Hoàng Nam không bao giờ trả lời (nhờ anh ấy rồi bấm <b>Tua nhanh 15 phút</b> trong Cá nhân để thử hết giờ). Quốc Bảo lần đầu luôn báo chưa thấy tiền.</p>
@@ -1012,6 +1083,14 @@
   /* ================= HÀNH ĐỘNG ================= */
   const A = {};
   A.hideToast = hideToast;
+  A.vType = (v) => { ui.vt = v; ui.vf = 0; refresh(); };
+  A.vShot = (v) => { const i = +v; ui.vf = Math.max(ui.vf || 0, i + 1); refresh(); };
+  A.vSelfie = () => { ui.vs = 1; refresh(); };
+  A.vSubmit = () => { S.me.idv = { type: ui.vt || 'id', st: 'review', t: Date.now() }; save(); refresh(); setTimeout(() => { if (S.me.idv && S.me.idv.st === 'review') { S.me.idv.st = 'ok'; save(); if (parse().name === 'verify') refresh(); toast('Đã xác minh', 'Huy hiệu đã hiện cạnh tên bạn.', { emoji: '✅' }); } }, 2500); };
+  A.incMode = (v) => { ui.im = v; refresh(); };
+  A.premOn = () => { S.me.premium = true; save(); refresh(); toast('Đã bật Premium', 'Dùng không giới hạn lượt chủ động.', { emoji: '⭐' }); };
+  A.premOff = () => { S.me.premium = false; save(); refresh(); };
+  A.goPremium = () => { ui.sheet = null; go('/premium'); };
   A.soon = (v) => toast(v || 'Sắp có', 'Phần này chưa làm trong bản demo.', { emoji: '🛠️' });
   A.tab = (v) => go('/' + v, 'tab');
   A.closeSheet = () => { ui.sheet = null; refresh(); };
@@ -1045,13 +1124,14 @@
     const [pid, sid] = v.split('|'); const p = person(pid); const sv = p.services.find(x => x.s === sid) || p.services[0];
     const exist = S.convos.find(c => c.role === 'A' && c.pid === pid && ['sent', 'accepted', 'proposed', 'working', 'reported', 'billSent'].includes(c.st));
     if (exist) { toast('Bạn đang có đơn với ' + p.name, 'Mở lại trò chuyện', { pid, go: '/chat/' + exist.id }); go('/chat/' + exist.id); return; }
+    if (!gate()) return;
     const q = (ov && ov.q) || (ctx.q && matchService(ctx.q) === sv.s ? cleanQ(ctx.q) : CAT[sv.s].name);
     const when = (ov && ov.when) || ctx.when || 'Ngay bây giờ';
     const c = { id: nid('c'), role: 'A', pid, s: sv.s, tu: ov && ov.q ? 1 : 0, title: q.charAt(0).toUpperCase() + q.slice(1), desc: q, units: clone(sv.prices), ui: 0, qty: 1, when, place: AREA, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'sent', deadline: Date.now() + 15 * 60000, t: Date.now(), msgs: [] };
     sys(c, 'Bạn đã gửi lời nhờ cho ' + p.name);
     if (ov && ov.q) { addMsg(c, 'me', ov.q); c.msgs[c.msgs.length - 1].u = 1; addMsg(c, 'me', `${when}, ${k(sv.prices[0][0])}/${sv.prices[0][1]} nhé. Bạn tới được không?`); }
     else addMsg(c, 'me', `Mình cần ${q.toLowerCase()} ${when.toLowerCase()}, ${k(sv.prices[0][0])}/${sv.prices[0][1]} nhé. Bạn tới được không?`);
-    S.convos.unshift(c); save(); go('/chat/' + c.id);
+    spend(); S.convos.unshift(c); save(); go('/chat/' + c.id);
   };
   A.findOther = (id) => { const c = convo(id); go('/results/' + c.s); };
   A.reRequest = (id) => { const c = convo(id); go('/p/' + c.pid + '?s=' + c.s); };
@@ -1135,11 +1215,12 @@
   A.ff = () => { const t = Date.now() + 1500; S.convos.forEach(c => { if (c.deadline > Date.now()) c.deadline = t; if (c.nrDl > Date.now()) c.nrDl = t; }); S.myJobs.forEach(j => { if (j.st === 'open' && j.deadline > Date.now()) j.deadline = t; }); save(); toast('Đã tua nhanh 15 phút', 'Các đơn đang đếm giờ sẽ hết giờ ngay.', { emoji: '⏩' }); };
   A.gotMoney = (id) => { const c = convo(id); c.nr = 0; c.st = 'paid'; sys(c, 'Bạn đã xác nhận nhận tiền · đơn hoàn thành'); save(); refresh(); };
   A.apply = (jid) => {
+    if (!gate()) return;
     const j = D.jobs.find(x => x.id === jid);
     const my = S.me.services.find(x => x.s === j.s);
     const c = { id: nid('c'), role: 'B', pid: j.by, jobId: j.id, s: j.s, title: j.title, desc: j.desc, units: my ? [[j.price, j.unit]].concat(my.prices.filter(p => p[1] !== j.unit)) : [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: j.place, addr: j.online ? 'Online' : 'Số 30, ' + j.place, st: 'applied', deadline: Date.now() + 15 * 60000, t: Date.now(), msgs: [] };
     sys(c, 'Bạn đã bấm Để tôi'); addMsg(c, 'me', 'Mình nhận việc này, tới được trong ~10 phút ạ.');
-    S.convos.unshift(c); save(); go('/chat/' + c.id);
+    spend(); S.convos.unshift(c); save(); go('/chat/' + c.id);
   };
   A.setF = (f) => { ui.f = f; refresh(); };
   A.setRole = (r) => { ui.role = r; refresh(); };
@@ -1150,8 +1231,9 @@
   A.postRad = (w) => { ui.pr = w; refresh(); };
   A.postJob = () => {
     const sid = ui.ps; if (!sid || !(ui.price >= 10000)) return;
+    if (!gate()) return;
     const j = { id: nid('m'), s: sid, title: (ui.pt || '').trim() || CAT[sid].name, desc: ui.pd || '', price: ui.price, unit: 'lần', when: ui.pw, place: AREA, st: 'open', applicants: [], t: Date.now(), deadline: Date.now() + 15 * 60000 };
-    S.myJobs.unshift(j); save(); go('/myjob/' + j.id, 'replace');
+    spend(); S.myJobs.unshift(j); save(); go('/myjob/' + j.id, 'replace');
     toast('Đã đăng việc', 'Đang báo cho người quanh bạn…', { emoji: '📣' });
   };
   A.choose = (v) => {

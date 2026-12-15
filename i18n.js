@@ -170,3 +170,41 @@ window.NHOTI_EN_RULES.unshift(
 Object.assign(window.NHOTI_EN, {"Có xe ba gác, tới trong 15 phút": "Has a cargo trike, there in 15 minutes", "Sinh viên nhanh, cẩn thận": "Quick, careful student", "Việc nhà, giặt ủi, trông bé buổi tối": "Home help, laundry, evening babysitting", "5 năm giúp việc nhà theo giờ": "5 years of hourly home help", "Thợ điện nước và sửa điện thoại, tới trong 30 phút": "Plumber/electrician and phone repair, there in 30 minutes", "Chạy xe cả ngày, đi chợ và giao hàng trong quận": "On the road all day, errands and deliveries in the district", "Thiết kế gấp trong ngày": "Rush design, same day", "Cô giáo mầm non, trông bé và dạy kèm cấp 1": "Preschool teacher, babysitting and primary tutoring", "Cứu hộ xe lưu động 24/7": "Mobile vehicle rescue 24/7", "Cầu Giấy, Hà Nội": "Cầu Giấy, Hanoi", "Cầu Giấy, Nam Từ Liêm": "Cầu Giấy, Nam Từ Liêm", "Cầu Giấy, Đống Đa": "Cầu Giấy, Đống Đa", "Hà Nội và online": "Hanoi and online", "Cầu Giấy và các quận lân cận": "Cầu Giấy and nearby districts", "Nhận những việc này": "Jobs they take", "Khu vực và hình thức": "Area and format", "Mạng xã hội": "Social links", "Tại chỗ": "On site", "Tại chỗ và online": "On site and online", "Tại chỗ:": "On site:", "Online:": "Online:", "người làm đến tận nơi": "the worker comes to you", "làm từ xa, nhận từ mọi nơi": "done remotely, from anywhere", "Phản hồi:": "Replies:", "Link mạng xã hội mẫu, chưa mở được": "Sample social link, can't open yet", "Xem người làm quanh bạn, bấm vào để xem chi tiết và gửi lời nhờ.": "See who's nearby, tap for details and send a request.", "Chưa có ai khớp tìm kiếm này": "No one matches this search", "Thử từ khác, hoặc đăng việc trong app để người làm tìm đến bạn.": "Try another word, or post a job in the app so workers come to you."});
 window.NHOTI_EN_RULES.unshift([/nhận trong bán kính (\d+) (km|mi)/g, 'takes jobs within $1 $2']);
 Object.assign(window.NHOTI_EN, {"Việc nhận": "Jobs offered", "Khu vực": "Area", "Mạng xã hội": "Social links", "Cầu Giấy và các quận lân cận": "Cầu Giấy and nearby districts", "Khám phá": "Explore", "Đăng ký": "Sign up", "Đăng nhập": "Log in"});
+Object.assign(window.NHOTI_EN, {
+"Thu nhập": "Income", "Xác minh ID / Passport": "Verify ID / Passport", "Gói trả phí": "Premium plan", "Đã xác minh": "Verified", "Đang kiểm tra": "Checking",
+"Xác minh": "Verify", "Bạn đã được xác minh": "You're verified",
+"Huy hiệu": "The badge", "Xong": "Done",
+"Không bắt buộc. Xác minh xong bạn có huy hiệu ": "Optional. Once verified you get the badge ",
+", dễ được tin và được nhờ nhiều hơn. Giấy tờ nước nào cũng được.": ", so people trust you and ask you more. Documents from any country work.",
+" hiện cạnh tên bạn ở trang cá nhân, kết quả tìm người và trong cuộc trò chuyện. Giấy tờ chỉ dùng để đối chiếu, không hiện cho ai.": " shows next to your name on your profile, in search results and in chats. Your document is only used for checking and is never shown to anyone.",
+"Thường mất vài phút. Có kết quả, bạn sẽ được báo.": "This usually takes a few minutes. We'll tell you when it's done.",
+"Loại giấy tờ": "Document type", "Căn cước / ID card": "National ID card", "Hộ chiếu / Passport": "Passport", "Bằng lái / Driver licence": "Driver's licence",
+"Ảnh giấy tờ": "Document photos", "Trang có ảnh": "Photo page", "Mặt trước": "Front", "Mặt sau": "Back", "Ảnh chân dung": "Selfie",
+"Bấm để chụp": "Tap to take a photo", "Đã chụp (ảnh mẫu)": "Taken (sample photo)", "Để đối chiếu với giấy tờ": "To match with your document",
+"Ảnh chỉ dùng để đối chiếu một lần và được giữ kín. Bản demo không gửi ảnh đi đâu.": "Photos are used once for matching and kept private. This demo doesn't send them anywhere.",
+"Gửi để kiểm tra": "Submit for review", "Huy hiệu đã hiện cạnh tên bạn.": "The badge now shows next to your name.",
+"7 ngày": "7 days", "5 tuần": "5 weeks", "Tổng 7 ngày qua": "Total, last 7 days", "Tổng 5 tuần qua": "Total, last 5 weeks",
+"Nay": "Today", "Tuần này": "This week", "CN": "Sun", "T2": "Mon", "T3": "Tue", "T4": "Wed", "T5": "Thu", "T6": "Fri", "T7": "Sat",
+"Chỉ tính đơn đã nhận đủ tiền. Tiền mặt tính khi bạn bấm đã nhận. Ứng dụng không giữ tiền của bạn. Các cột trước hôm nay có một phần là số mẫu.": "Only orders paid in full count. Cash counts when you tap received. The app never holds your money. Bars before today include some sample figures.",
+"Đơn đã hoàn thành": "Completed orders", "Chưa có đơn nào hoàn thành trong khoảng này.": "No completed orders in this period.",
+"Dùng cho cả hai vai: người nhờ và người làm. Hủy lúc nào cũng được.": "For both roles: asking and working. Cancel anytime.",
+"Không giới hạn lượt chủ động": "Unlimited proactive actions", "Nhờ người, đăng việc, bấm “Để tôi” thoải mái.": "Ask people, post jobs and tap “I'll do it” as much as you like.",
+"Huy hiệu Premium": "Premium badge", "Nổi bật hơn trong kết quả và trên trang cá nhân.": "Stand out in results and on your profile.",
+"Ưu tiên khi cần gấp": "Priority when it's urgent", "Lời nhờ của bạn được đẩy lên đầu danh sách của người nhận.": "Your requests are pushed to the top of the recipient's list.",
+"Gói miễn phí": "Free plan", "Hủy Premium": "Cancel Premium", "Bản demo: không thu tiền thật.": "Demo: no real money is charged.",
+"Đã bật Premium": "Premium is on", "Dùng không giới hạn lượt chủ động.": "Unlimited proactive actions.",
+"Lượt mới sẽ có lại vào ngày mai. Nhận lời nhờ từ người khác vẫn miễn phí.": "New actions come back tomorrow. Receiving requests from others stays free.",
+"Để mai": "Tomorrow"
+});
+window.NHOTI_EN_RULES.unshift(
+  [/Còn (\d+)\/(\d+) lượt hôm nay/g, '$1/$2 left today'],
+  [/Hôm nay bạn còn (\d+)\/(\d+) lượt\./g, 'You have $1/$2 left today.'],
+  [/^\s*(\d+) tuần trước\s*$/g, '$1 wk ago'],
+  [/^\s*(\d+) lượt chủ động mỗi ngày \(nhờ người, đăng việc, bấm “Để tôi”\)\. Nhận lời nhờ từ người khác luôn miễn phí\. ?/g, '$1 proactive actions a day (asking people, posting jobs, tapping “I\'ll do it”). Receiving requests from others is always free. '],
+  [/Hôm nay bạn dùng hết (\d+) lượt rồi/g, "You've used all $1 for today"],
+  [/Gói miễn phí có (\d+) lượt chủ động mỗi ngày\./g, 'The free plan has $1 proactive actions a day.'],
+  [/Dùng thử Premium · (\S+)\/tháng/g, 'Try Premium · $1/month'],
+  [/Xem Premium · (\S+)\/tháng/g, 'See Premium · $1/month'],
+  [/^\s*(\S+) \/ tháng\s*$/g, '$1 / month']
+);
+Object.assign(window.NHOTI_EN, {" / tháng": " / month"});
