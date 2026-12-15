@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.9.2 · 15/12 · Khối to kiểu Konect';
+  const VERSION = '1.10 · 15/12 · Web kiểu Konect';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -1220,8 +1220,8 @@
     if (h.type === 'job') { if (D.jobs.some(j => j.id === h.id)) { stack = ['/home']; go('/job/' + h.id); } return; }
     if (!PEOPLE[h.pid] || isBlocked(h.pid)) return;
     const p = person(h.pid); if (!p.services || !p.services.some(x => x.s === h.sid)) h.sid = p.services[0].s;
-    stack = ['/home']; location.replace('#/home');
-    setTimeout(() => A.request(h.pid + '|' + h.sid, { q: h.q ? h.q.charAt(0).toUpperCase() + h.q.slice(1) : '', when: h.when }), 60);
+    stack = ['/home'];
+    setTimeout(() => A.request(h.pid + '|' + h.sid, { q: h.q ? h.q.charAt(0).toUpperCase() + h.q.slice(1) : '', when: h.when }), 200);
   }
 
   /* ---------- khởi động ---------- */

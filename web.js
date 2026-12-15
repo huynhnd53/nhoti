@@ -104,94 +104,103 @@
   }
 
   /* ---------- khung chung ---------- */
-  function header() {
-    return `<header class="hd"><div class="wrap hd-in">
-      <a class="logo" href="#/explore" aria-label="Nhờ Tí"><span class="logo-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Nhờ Tí</span></a>
-      <nav class="hd-nav"><a href="#/explore">Khám phá</a><a href="index.html#/welcome" data-app>Nhận việc kiếm tiền</a></nav>
+  const LOGO = '<span class="logo-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0b0b0c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+  function header(withSearch) {
+    return `<header class="hd"><div class="hd-in">
+      <a class="logo" href="#/explore" aria-label="Nhờ Tí">${LOGO}<span>nhờ tí</span></a>
+      <a class="hd-ex" href="#/explore">${ic('globe', 18)}<span>Khám phá</span></a>
+      ${withSearch ? `<form class="hd-s" data-form="search" role="search">${ic('search', 16)}<input id="q" type="search" autocomplete="off" placeholder="Tìm việc cần thuê, vd: khiêng tủ" value="${esc(W.q)}" aria-label="Tìm"></form>` : ''}
       <span class="grow"></span>
-      <button class="chip-btn" data-a="region" title="Khu vực" aria-label="Khu vực">${isUS() ? '$ USD' : '₫ VND'}</button>
-      <button class="chip-btn" data-a="lang" aria-label="Ngôn ngữ">${ic('globe', 16)}${isEN() ? 'English' : 'Tiếng Việt'}</button>
-      <a class="btn dark sm hd-app" href="index.html#/${S && S.authed ? 'home' : 'welcome'}">${S && S.authed ? 'Mở app' : 'Đăng nhập'}</a>
+      <button class="hd-i" data-a="region" title="Khu vực" aria-label="Khu vực">${isUS() ? '$' : '₫'}</button>
+      <button class="hd-i" data-a="lang" aria-label="Ngôn ngữ">${isEN() ? 'EN' : 'VI'}</button>
+      ${S && S.authed ? '<a class="hd-lg" href="index.html#/home">Mở app</a>' : '<a class="hd-lg" href="index.html#/welcome">Đăng nhập</a><a class="hd-su" href="index.html#/welcome">Đăng ký</a>'}
     </div></header>`;
   }
   function footer() {
-    return `<section class="band"><div class="wrap band-in"><div><h2>Có việc nhỏ cần làm ngay?</h2><p>Bấm Nhờ, người ở gần tới trong 15 phút. Trả tiền trực tiếp cho người làm, Nhờ Tí không giữ tiền và không thu phí.</p></div>
-      <div class="band-btns"><a class="btn lime lg" href="index.html#/welcome">Đăng việc trong app</a><a class="btn ghost lg" href="index.html#/welcome">Tôi muốn nhận việc</a></div></div></section>
-      <footer class="ft"><div class="wrap ft-in"><span><b>Nhờ Tí</b> · nhoti.vn</span><span class="t-xs">Bản demo bấm thử. Người làm và địa điểm đều là dữ liệu mẫu.</span></div></footer>`;
+    return `<footer class="ft"><div class="ft-in"><span><b>nhờ tí</b> · nhoti.vn</span><span>Có việc nhỏ cần làm ngay? <a href="index.html#/welcome" style="color:var(--lime);font-weight:600">Đăng việc trong app</a> · Trả tiền trực tiếp cho người làm, Nhờ Tí không giữ tiền.</span><span class="t-xs">Bản demo bấm thử, dữ liệu mẫu.</span></div></footer>`;
   }
+  const banner = p => `<div class="bn" style="--c:${p.color}"><span>${p.services.slice(0, 4).map(x => `<i class="emo">${CAT[x.s].icon}</i>`).join('')}</span></div>`;
+  const avatar2 = (p, size) => `<span class="av2" style="width:${size}px;height:${size}px;background:${p.color};font-size:${Math.round(size * 0.42)}px">${esc(lastWord(p.name).charAt(0))}</span>`;
+  const rateTxt = p => `${starIc(13)}<b>${star(p.star)}</b><span class="mut">· ${p.reviews}</span>`;
+  const stTag = p => p.status === 'ready' ? '<span class="tag on"><i class="dot"></i>Đang rảnh</span>' : '<span class="tag"><i class="dot hollow"></i>Online 20 phút trước</span>';
 
-  /* ---------- Explore ---------- */
+  /* ---------- Khám phá ---------- */
   function workerCard({ id, p }) {
-    return `<a class="wc" href="#/u/${slugOf(id)}">
-      <div class="wc-cover" style="background:${p.color}"><span class="wc-ini">${esc(lastWord(p.name).charAt(0))}</span><span class="wc-st">${statusPill(p)}</span></div>
-      <div class="wc-body"><div class="row gap6"><b class="wc-name">${esc(p.name)}</b>${p.verified ? vbadge(16) : ''}${p.premium ? prem(16) : ''}</div>
-        <p class="wc-note">${esc(p.tag)}</p>
-        <div class="row gap6 t-sm">${starIc(13)}<b>${star(p.star)}</b><span class="mut">· ${p.reviews} đánh giá</span></div></div></a>`;
+    const slug = slugOf(id);
+    return `<a class="wc" href="#/u/${slug}">
+      ${banner(p)}
+      <div class="wc-top">${avatar2(p, 112)}<span class="wc-ic">${p.services.slice(0, 2).map(x => `<i class="emo">${CAT[x.s].icon}</i>`).join('')}</span></div>
+      <div class="wc-body"><h3 class="nm">${esc(p.name)}${p.verified ? vbadge(18) : ''}${p.premium ? prem(18) : ''}</h3>
+        <div class="row gap8 wrap-r">${stTag(p)}<span class="rate">${rateTxt(p)}</span></div>
+        <p class="bio">${esc(p.tag)}</p>
+        <span class="lnk">${LOGO}nhoti.vn/${slug}</span></div></a>`;
   }
-  const emptyHtml = (t, s) => `<div class="empty"><span class="emo" style="font-size:36px">🔍</span><b>${t}</b><span class="mut">${s}</span><a class="btn pri sm" style="width:auto" href="index.html#/welcome">Đăng việc trong app</a></div>`;
+  const emptyHtml = (t, s) => `<div class="empty"><span class="emo" style="font-size:36px">🔍</span><b>${t}</b><span class="mut">${s}</span><a class="btn lime sm" href="index.html#/welcome">Đăng việc trong app</a></div>`;
   function listHtml() {
     const L = filtered();
     return L.length ? `<div class="grid">${L.map(workerCard).join('')}</div>` : emptyHtml('Chưa có ai khớp tìm kiếm này', 'Thử từ khác, hoặc đăng việc trong app để người làm tìm đến bạn.');
   }
   function pageExplore() {
     document.title = isEN() ? 'Explore · Nhờ Tí' : 'Khám phá · Nhờ Tí';
-    return `${header()}<main>
-      <section class="hero"><div class="wrap">
-        <h1>Việc nhỏ,<br>có người <mark>ngay</mark>.</h1>
-        <p class="hero-sub">Xem người làm quanh bạn, bấm vào để xem chi tiết và gửi lời nhờ.</p>
-        <form class="sbar" data-form="search" role="search"><span class="sbar-ic">${ic('search', 20)}</span><input id="q" type="search" autocomplete="off" placeholder="Gõ việc cần thuê, vd: khiêng tủ" value="${esc(W.q)}" aria-label="Tìm"><button class="btn pri" type="submit" style="width:auto">Tìm</button></form>
-      </div></section>
-      <section class="wrap"><div class="cats" role="tablist">${[{ id: '', name: 'Tất cả', icon: '✨' }].concat(D.catalog).map(c => `<button class="cat${W.svc === c.id ? ' on' : ''}" data-a="svc" data-v="${c.id}"><span class="emo">${c.icon}</span>${esc(c.name)}</button>`).join('')}</div>
-        <div id="list" style="margin-top:14px">${listHtml()}</div></section></main>${footer()}`;
+    return `${header(true)}<main>
+      <nav class="ctabs" aria-label="Danh mục">${[{ id: '', name: 'Tất cả', icon: '▦' }].concat(D.catalog).map(c => `<button class="ct${W.svc === c.id ? ' on' : ''}" data-a="svc" data-v="${c.id}"><span class="emo">${c.icon}</span><span class="ct-n">${esc(c.name)}</span></button>`).join('')}</nav>
+      <section class="page"><div id="list">${listHtml()}</div></section></main>${footer()}`;
   }
 
   /* ---------- Hồ sơ công khai ---------- */
   function pageProfile(slug, q) {
     const id = SLUG[slug]; if (!id || blocked().includes(id)) return pageNotFound();
     const p = PEOPLE[id]; const sid0 = q.s && p.services.some(x => x.s === q.s) ? q.s : p.services[0].s;
-    if (!W.pf.sid || W.pfId !== id) { W.pf = { sid: sid0, text: '', when: 'Ngay bây giờ' }; W.pfId = id; }
-    const sid = W.pf.sid; const sv = p.services.find(x => x.s === sid) || p.services[0];
-    const url = 'nhoti.vn/' + slug;
+    if (!W.pf.sid || W.pfId !== id) { W.pf = { sid: sid0, text: '', when: 'Ngay bây giờ' }; W.pfId = id; W.ptab = 'jobs'; }
     document.title = p.name + ' · Nhờ Tí';
-    const ready = p.status === 'ready';
     const MODE = { off: ['Tại chỗ', 'pin'], on: ['Online', 'globe'], both: ['Tại chỗ và online', 'globe'] };
     const SOC = { facebook: ['Facebook', 'f', 'facebook.com/'], instagram: ['Instagram', 'ig', 'instagram.com/'], tiktok: ['TikTok', 'tt', 'tiktok.com/'], zalo: ['Zalo', 'Z', ''], web: ['Website', 'www', ''] };
     const soc = Object.entries(p.social || {});
     const hasOn = p.services.some(x => CAT[x.s].mode !== 'off'), hasOff = p.services.some(x => CAT[x.s].mode !== 'on');
-    const left = `<div class="pf-main">
-      <div class="card intro"><h3>Giới thiệu</h3><p>${esc(p.intro)}</p></div>
-      <section><h3 class="sec">Nhận những việc này <span class="mut">· ${p.services.length}</span></h3><div class="tiles">${p.services.map(x => { const m = MODE[CAT[x.s].mode]; return `<button class="svc${x.s === sid ? ' on' : ''}" data-a="pfsvc" data-v="${x.s}"><span class="ico emo">${CAT[x.s].icon}</span><b class="svc-n">${esc(CAT[x.s].name)}</b>${x.note ? `<span class="t-sm mut svc-note">${esc(x.note)}</span>` : ''}<span class="mode ${CAT[x.s].mode}">${ic(m[1], 13)}${m[0]}</span><span class="svc-p">${x.prices.map(y => `<span class="b">${k(y[0])}<span class="mut" style="font-weight:500;font-size:14px"> / ${esc(y[1])}</span></span>`).join('')}</span></button>`; }).join('')}</div></section>
-      <div class="card area"><h3>Khu vực và hình thức</h3>
-        <div class="kvs"><div>${ic('pin', 18)}<span><b>${esc(p.area)}</b>${p.radius ? `<span class="mut"> · nhận trong bán kính ${isUS() ? Math.round(p.radius * 0.621) + ' mi' : p.radius + ' km'}</span>` : ''}</span></div>
-        ${hasOff ? `<div>${ic('pin', 18)}<span><b>Tại chỗ:</b> <span class="mut">người làm đến tận nơi</span></span></div>` : ''}
-        ${hasOn ? `<div>${ic('globe', 18)}<span><b>Online:</b> <span class="mut">làm từ xa, nhận từ mọi nơi</span></span></div>` : ''}
-        <div>${ic('clock', 18)}<span><b>Phản hồi:</b> <span class="mut">${esc(p.reply)}</span></span></div></div></div>
-      ${soc.length ? `<section><h3 class="sec">Mạng xã hội</h3><div class="socs">${soc.map(([key, val]) => { const m = SOC[key]; return `<button class="soc ${key}" data-a="soc" title="Link mẫu"><span class="soc-i">${m[1]}</span><span class="col" style="text-align:left"><b>${m[0]}</b><span class="t-xs mut" data-u="1">${esc(m[2] + val)}</span></span></button>`; }).join('')}</div></section>` : ''}</div>`;
-    const form = `<aside class="pf-side"><div class="card pad req" id="req"><h3>Gửi lời nhờ cho ${esc(lastWord(p.name))}</h3>
-      <label class="lbl">Bạn cần gì?</label><div class="chips wrap-c">${p.services.map(x => `<button class="chip pick${x.s === sid ? ' on' : ''}" data-a="pfsvc" data-v="${x.s}"><span class="emo">${CAT[x.s].icon}</span>${esc(CAT[x.s].name)}</button>`).join('')}</div>
+    const tab = W.ptab || 'jobs';
+    const jobs = `<section class="blk"><h2 class="nm sm">Việc nhận <span class="mut">· ${p.services.length}</span></h2><div class="tiles">${p.services.map(x => { const m = MODE[CAT[x.s].mode]; return `<button class="tile" data-a="openReq" data-v="${x.s}"><span class="emo t-ic">${CAT[x.s].icon}</span><b class="t-n">${esc(CAT[x.s].name)}</b>${x.note ? `<span class="t-note">${esc(x.note)}</span>` : ''}<span class="mode ${CAT[x.s].mode}">${ic(m[1], 12)}${m[0]}</span><span class="t-p">${x.prices.map(y => `<span><b>${k(y[0])}</b><small> / ${esc(y[1])}</small></span>`).join('')}</span><span class="t-go">Nhờ ${ic('arrow', 14)}</span></button>`; }).join('')}</div></section>`;
+    const area = `<section class="blk"><h2 class="nm sm">Khu vực và hình thức</h2><div class="kvs"><div>${ic('pin', 18)}<span><b>${esc(p.area)}</b>${p.radius ? `<span class="mut"> · nhận trong bán kính ${isUS() ? Math.round(p.radius * 0.621) + ' mi' : p.radius + ' km'}</span>` : ''}</span></div>
+      ${hasOff ? `<div>${ic('pin', 18)}<span><b>Tại chỗ:</b> <span class="mut">người làm đến tận nơi</span></span></div>` : ''}
+      ${hasOn ? `<div>${ic('globe', 18)}<span><b>Online:</b> <span class="mut">làm từ xa, nhận từ mọi nơi</span></span></div>` : ''}
+      <div>${ic('clock', 18)}<span><b>Phản hồi:</b> <span class="mut">${esc(p.reply)}</span></span></div></div></section>`;
+    const socs = `<section class="blk"><h2 class="nm sm">Mạng xã hội</h2>${soc.length ? `<div class="socs">${soc.map(([key, val]) => { const m = SOC[key]; return `<button class="soc" data-a="soc" title="Link mẫu"><span class="soc-i">${m[1]}</span><span class="col" style="text-align:left;min-width:0"><b>${m[0]}</b><span class="t-xs mut" data-u="1">${esc(m[2] + val)}</span></span></button>`; }).join('')}</div>` : '<p class="mut">Chưa thêm mạng xã hội.</p>'}</section>`;
+    const body = tab === 'area' ? area : tab === 'soc' ? socs : jobs;
+    const slugv = slug;
+    return `${header(false)}<main class="pfw">
+      <aside class="pc">${banner(p)}<div class="pc-top">${avatar2(p, 156)}</div>
+        <div class="pc-body"><div class="row gap8 wrap-r"><h1 class="nm">${esc(p.name)}</h1>${p.verified ? vbadge(26) : ''}${p.premium ? prem(26) : ''}</div>
+          <div class="row gap8 wrap-r" style="margin:10px 0 14px">${p.status === 'ready' ? '<span class="tag solid"><i class="dot"></i>Đang rảnh</span>' : '<span class="tag solid">Online 20 phút trước</span>'}<span class="vsep"></span><span class="row gap6 t-sm">${ic('pin', 15)}${esc(p.area)}</span></div>
+          <p class="bio-l">${esc(p.tag)}</p>
+          <p class="t-sm mut" style="margin:6px 0 0">${esc(p.intro)}</p>
+          <div class="row gap6 t-sm" style="margin:14px 0">${rateTxt(p)}</div>
+          ${soc.length ? `<div class="sicons">${soc.map(([key]) => `<button class="si" data-a="soc" aria-label="${SOC[key][0]}">${SOC[key][1]}</button>`).join('')}</div>` : ''}
+          <div class="lnk big">${LOGO}<span class="grow">nhoti.vn/${slugv}</span><button class="icon-btn" data-a="copy" data-v="${slugv}" aria-label="Sao chép link">${ic('copy', 16)}</button></div>
+          <button class="btn lime lg" data-a="openReq" data-v="${W.pf.sid}" style="margin-top:14px">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button></div></aside>
+      <section class="pp"><nav class="ptabs">${[['jobs', 'Việc nhận'], ['area', 'Khu vực'], ['soc', 'Mạng xã hội']].map(([t, l]) => `<button class="${tab === t ? 'on' : ''}" data-a="ptab" data-v="${t}">${l}</button>`).join('')}</nav>${body}</section></main>
+      <div class="mbar"><button class="btn lime lg" data-a="openReq" data-v="${W.pf.sid}">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button></div>${footer()}`;
+  }
+  function pageNotFound() { return `${header(false)}<main class="page"><div class="empty" style="margin:80px 0"><span class="emo" style="font-size:40px">🤷</span><b>Không tìm thấy trang này</b><span class="mut">Link có thể đã đổi hoặc người này đã tắt nhận việc.</span><a class="btn lime sm" href="#/explore">Về trang Khám phá</a></div></main>${footer()}`; }
+
+  /* ---------- hộp thoại gửi lời nhờ và đăng nhập ---------- */
+  function reqHtml() {
+    const r = parse(); const id = SLUG[r.id]; if (!id) return '';
+    const p = PEOPLE[id]; const sid = W.pf.sid; const sv = p.services.find(x => x.s === sid) || p.services[0];
+    return `<div class="ov" data-a="reqClose"><div class="modal wide" role="dialog" aria-modal="true"><button class="icon-btn mx" data-a="reqClose" aria-label="Đóng">${ic('x', 18)}</button>
+      <div class="row gap12" style="margin-bottom:6px">${avatar2(p, 48)}<div class="col"><h2 style="font-size:20px">Gửi lời nhờ cho ${esc(lastWord(p.name))}</h2><span class="t-sm mut">${esc(p.name)}</span></div></div>
+      <label class="lbl">Bạn cần gì?</label><div class="chips">${p.services.map(x => `<button class="chip pick${x.s === sid ? ' on' : ''}" data-a="pfsvc" data-v="${x.s}"><span class="emo">${CAT[x.s].icon}</span>${esc(CAT[x.s].name)}</button>`).join('')}</div>
       <label class="lbl" for="rq">Mô tả việc</label><textarea id="rq" rows="3" placeholder="Vd: Khiêng tủ 2 cánh lên tầng 3, không có thang máy" data-in="text">${esc(W.pf.text)}</textarea>
-      <label class="lbl">Khi nào</label><div class="chips wrap-c">${WHEN.map(w => `<button class="chip pick${W.pf.when === w ? ' on' : ''}" data-a="pfwhen" data-v="${w}">${w}</button>`).join('')}</div>
+      <label class="lbl">Khi nào</label><div class="chips">${WHEN.map(w => `<button class="chip pick${W.pf.when === w ? ' on' : ''}" data-a="pfwhen" data-v="${w}">${w}</button>`).join('')}</div>
       <div class="quote"><span class="mut t-sm">Giá của ${esc(lastWord(p.name))}</span><span class="b" style="font-size:18px">${sv.prices.map(y => k(y[0]) + ' / ' + esc(y[1])).join(' · ')}</span></div>
       <button class="btn lime lg" data-a="ask" style="justify-content:space-between;padding:0 22px">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button>
-      <ul class="notes"><li>${ic('check', 15)} Người làm xác nhận trước, bạn chưa mất gì.</li><li>${ic('cash', 15)} Trả trực tiếp cho người làm sau khi xong. Nhờ Tí không giữ tiền.</li></ul></div></aside>`;
-    return `${header()}<main class="wrap pf">
-      <a class="backlk" href="#/explore">${ic('back', 16)} Khám phá</a>
-      <section class="pf-hero" style="--c:${p.color}"><div class="pf-hero-bg"><span class="pf-bigini">${esc(lastWord(p.name).charAt(0))}</span></div>
-        <div class="pf-hero-in">${avatar(id, 96)}<div class="col grow gap8"><div class="row gap8 wrap-r"><h1>${esc(p.name)}</h1>${p.verified ? vbadge(26) : ''}${p.premium ? prem(26) : ''}</div>
-          <p class="pf-tag">${esc(p.tag)}</p><div class="row gap8 wrap-r">${statusPill(p)}<span class="pill">${starIc(13)}<b>${star(p.star)}</b> · ${p.reviews} đánh giá</span><span class="pill">${ic('pin', 14)} ${esc(p.area)}</span></div></div>
-          <div class="pf-link"><span>${url}</span><button class="icon-btn" data-a="copy" data-v="${slug}" aria-label="Sao chép link">${ic('copy', 16)}</button></div></div></section>
-      <div class="pf-cols">${left}${form}</div></main>
-      <div class="mbar"><button class="btn lime lg" data-a="gotoReq">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button></div>${footer()}`;
+      <ul class="notes"><li>${ic('check', 15)} Người làm xác nhận trước, bạn chưa mất gì.</li><li>${ic('cash', 15)} Trả trực tiếp cho người làm sau khi xong. Nhờ Tí không giữ tiền.</li></ul></div></div>`;
   }
-  function pageNotFound() { return `${header()}<main class="wrap"><div class="empty" style="margin:80px 0"><span class="emo" style="font-size:40px">🤷</span><b>Không tìm thấy trang này</b><span class="mut">Link có thể đã đổi hoặc người này đã tắt nhận việc.</span><a class="btn pri sm" style="width:auto" href="#/explore">Về trang Khám phá</a></div></main>${footer()}`; }
-
-  /* ---------- hộp thoại đăng nhập ---------- */
   function gateHtml() {
+    if (W.modal) return reqHtml();
     const g = W.gate; if (!g) return '';
     const authed = !!(S && S.authed);
     let body;
     if (g.type === 'job') { const j = D.jobs.find(x => x.id === g.id); body = `<div class="sum"><span class="ico emo">${CAT[j.s].icon}</span><div class="col"><b>${esc(j.title)}</b><span class="t-sm mut">${esc(j.when)} · ${k(j.price)} / ${esc(j.unit)}</span></div></div>`; }
-    else { const p = PEOPLE[g.pid]; body = `<div class="sum">${avatar(g.pid, 44)}<div class="col grow"><b>${esc(CAT[g.sid].name)} · ${esc(p.name)}</b><span class="t-sm mut">${esc(g.when)}${g.q ? ' · <span data-u="1">' + esc(g.q) + '</span>' : ''}</span></div></div>`; }
+    else { const p = PEOPLE[g.pid]; body = `<div class="sum">${avatar2(p, 44)}<div class="col grow"><b>${esc(CAT[g.sid].name)} · ${esc(p.name)}</b><span class="t-sm mut">${esc(g.when)}${g.q ? ' · <span data-u="1">' + esc(g.q) + '</span>' : ''}</span></div></div>`; }
     const who = g.type === 'job' ? 'nhận việc này' : 'nhờ ' + lastWord(PEOPLE[g.pid].name);
     return `<div class="ov" data-a="gateClose"><div class="modal" role="dialog" aria-modal="true"><button class="icon-btn mx" data-a="gateClose" aria-label="Đóng">${ic('x', 18)}</button>
       <h2>${authed ? 'Tiếp tục trong app để ' + who : 'Đăng nhập để ' + who}</h2>
@@ -227,17 +236,19 @@
     else if (a === 'pfsvc') { W.pf.sid = v; render(true); }
     else if (a === 'pfwhen') { W.pf.when = v; render(true); }
     else if (a === 'soc') toast('Link mạng xã hội mẫu, chưa mở được');
-    else if (a === 'gotoReq') { const el = document.getElementById('req'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); const rq = document.getElementById('rq'); if (rq) setTimeout(() => rq.focus({ preventScroll: true }), 400); } }
+    else if (a === 'openReq') { if (v) W.pf.sid = v; W.modal = true; render(true); setTimeout(() => { const rq = document.getElementById('rq'); if (rq) rq.focus({ preventScroll: true }); }, 60); }
+    else if (a === 'reqClose') { W.modal = false; render(true); }
+    else if (a === 'ptab') { W.ptab = v; render(true); }
     else if (a === 'copy') { const u = location.href.split('#')[0] + '#/u/' + v; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Đã sao chép link'), () => toast('Link: nhoti.vn/' + v)); }
-    else if (a === 'ask') { const r = parse(); const id = SLUG[r.id]; W.gate = { type: 'req', pid: id, sid: W.pf.sid, q: W.pf.text.trim(), when: W.pf.when }; render(true); }
+    else if (a === 'ask') { const r = parse(); const id = SLUG[r.id]; W.gate = { type: 'req', pid: id, sid: W.pf.sid, q: W.pf.text.trim(), when: W.pf.when }; W.modal = false; render(true); }
     else if (a === 'gateClose') { W.gate = null; render(true); }
     else if (a === 'gateGo') { const g = W.gate; handoff(g.type === 'job' ? { type: 'job', id: g.id } : { type: 'req', pid: g.pid, sid: g.sid, q: g.q, when: g.when }); }
   });
   document.addEventListener('input', e => { const t = e.target;
     if (t.id === 'q') { W.q = t.value; renderList(); } else if (t.dataset && t.dataset.in === 'text') W.pf.text = t.value; });
   document.addEventListener('submit', e => { e.preventDefault(); if (e.target.dataset.form === 'search') { const i = document.getElementById('q'); if (i) i.blur(); } });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && W.gate) { W.gate = null; render(true); } });
-  window.addEventListener('hashchange', () => { W.gate = null; render(false); window.scrollTo(0, 0); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (W.gate || W.modal)) { W.gate = null; W.modal = false; render(true); } });
+  window.addEventListener('hashchange', () => { W.gate = null; W.modal = false; render(false); window.scrollTo(0, 0); });
   if (!location.hash) location.replace('#/explore');
   render(false);
   window.__web = { W, S: () => S };
