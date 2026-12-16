@@ -47,7 +47,7 @@ window.NHOTI_DATA = (function () {
         { s: 'giatui', note: '', prices: [[25000, 'kg']] },
         { s: 'trongbe', note: '', prices: [[60000, 'giờ']] }
       ] },
-    b4: { name: 'Lan Anh', color: '#FFD9E4', verified: true, star: 5.0, reviews: 41, connects: 160, reply: '~3 phút', dist: 0.8, status: 'ready',
+    b4: { name: 'Lan Anh', color: '#FFD9E4', verified: true, star: 5.0, reviews: 41, connects: 160, reply: '~3 phút', dist: 0.8, status: 'ready', premium: true,
       intro: '5 năm làm giúp việc theo giờ. Có dụng cụ riêng.',
       services: [
         { s: 'dondep', note: 'Có dụng cụ, nước lau', prices: [[90000, 'giờ'], [700000, 'căn']] },
@@ -86,7 +86,7 @@ window.NHOTI_DATA = (function () {
         { s: 'daykem', note: 'Toán, Tiếng Việt lớp 1–5', prices: [[120000, 'buổi']] },
         { s: 'thucung', note: 'Dắt chó, cho ăn', prices: [[50000, 'lần']] }
       ] },
-    b9: { name: 'Văn Khoa', color: '#D9E7FF', verified: true, star: 4.7, reviews: 50, connects: 210, reply: '~3 phút', dist: 0.8, status: 'ready',
+    b9: { name: 'Văn Khoa', color: '#D9E7FF', verified: true, star: 4.7, reviews: 50, connects: 210, reply: '~3 phút', dist: 0.8, status: 'ready', premium: true,
       intro: 'Sửa xe lưu động 24/7.',
       services: [
         { s: 'khieng', note: 'Khỏe, có dây chằng', prices: [[160000, 'chuyến']] },

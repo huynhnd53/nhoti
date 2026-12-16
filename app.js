@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.11 · 15/12 · ID, thu nhập, Premium';
+  const VERSION = '1.12 · 16/12 · hạn 12 giờ, lọc Premium';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -118,7 +118,7 @@
         msgs: [M('sys', 'Đã chốt đơn · 150.000đ'), M('them', 'Mình đang đến, 10 phút nữa nhé.'), M('me', 'Ok bạn, nhà ở tầng 3, không có thang máy nhé.'), M('sys', 'Quốc Bảo bắt đầu làm'), M('them', 'Mình xong rồi nha, bạn kiểm tra giúp mình.'), M('them', '', 'pay')] },
       { id: 'c3', role: 'B', pid: 'a2', s: 'muaho', title: 'Mua hộ đồ ăn tối cho 6 người', desc: 'Cơm gà ở quán đầu ngõ, mình gửi tiền đồ ăn khi nhận.', units: [[60000, 'đơn']], ui: 0, qty: 1, when: 'Hôm nay, 18:30', place: 'Nghĩa Tân', addr: 'Số 5, ngõ 2 Nghĩa Tân', st: 'billSent', t: t - 300000,
         msgs: [M('sys', 'Đã chốt đơn · 60.000đ'), M('me', 'Mình mua xong rồi, đang mang tới.'), M('me', '', 'pay'), M('them', 'Mình chuyển rồi nhé, bạn kiểm tra giúp mình.'), M('them', '', 'bill')] },
-      { id: 'c4', role: 'A', pid: 'b4', s: 'dondep', title: 'Dọn nhà 2 phòng trước khi có khách', desc: 'Lau sàn, dọn bếp, phòng khách.', units: [[90000, 'giờ'], [700000, 'căn']], ui: 0, qty: 3, when: 'Tối nay, 19:00', place: AREA, addr: 'Nhà bạn · ' + AREA, st: 'sent', deadline: t + 14 * 60000, t: t - 400000,
+      { id: 'c4', role: 'A', pid: 'b4', s: 'dondep', title: 'Dọn nhà 2 phòng trước khi có khách', desc: 'Lau sàn, dọn bếp, phòng khách.', units: [[90000, 'giờ'], [700000, 'căn']], ui: 0, qty: 3, when: 'Tối nay, 19:00', place: AREA, addr: 'Nhà bạn · ' + AREA, st: 'sent', deadline: t + 11 * 3600000 + 50 * 60000, t: t - 400000,
         msgs: [M('sys', 'Bạn đã gửi lời nhờ cho Lan Anh'), M('me', 'Chị dọn giúp em nhà 2 phòng tối nay được không ạ?')] },
       { id: 'c5', role: 'B', pid: 'a3', s: 'giatui', title: 'Giặt ủi 4kg quần áo', desc: 'Áo sơ mi cần ủi phẳng.', units: [[30000, 'kg']], ui: 0, qty: 4, when: 'Hôm nay', place: 'Quan Hoa', addr: 'Số 21 Quan Hoa', st: 'working', t: t - 900000,
         msgs: [M('sys', 'Đã chốt đơn · 120.000đ'), M('them', 'Cô để đồ ở bảo vệ nhé cháu.'), M('me', 'Dạ cháu lấy rồi ạ, chiều cháu mang trả.')] },
@@ -148,6 +148,9 @@
   const unitP = c => c.units[c.ui][0];
   const unitN = c => c.units[c.ui][1];
   const NR_MS = 10 * 60000;
+  /* Hạn trả lời: việc cần ngay 15 phút, việc hẹn giờ 12 giờ */
+  const isNowWhen = (w) => !w || /^(Ngay bây giờ|Cần ngay)/.test(w);
+  const replyMs = (w) => isNowWhen(w) ? 15 * 60000 : 12 * 3600000;
   const isBlocked = pid => (S.blocked || []).includes(pid);
   function addMsg(c, f, x, kind) { c.msgs.push({ f, x, k: kind, t: hhmm() }); c.t = Date.now(); ui.toBottom = true; }
 
@@ -285,10 +288,11 @@
       const ms = +el.dataset.cd - Date.now();
       if (ms <= 0) { el.textContent = isEN() ? "time's up" : 'hết giờ'; return; }
       const m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000);
-      const mm = m + ':' + String(s).padStart(2, '0');
+      const h = Math.floor(m / 60);
+      const mm = h ? (isEN() ? h + 'h ' + (m % 60) + 'm' : h + ' giờ ' + (m % 60) + ' phút') : m + ':' + String(s).padStart(2, '0');
       el.textContent = isEN() ? mm + ' left' : (el.hasAttribute('data-short') ? '' : 'còn ') + mm;
     });
-    view.querySelectorAll('[data-ring]').forEach(el => { const c = +el.dataset.c; el.setAttribute('stroke-dashoffset', c * (1 - Math.max(0, Math.min(1, (+el.dataset.ring - Date.now()) / 900000)))); });
+    view.querySelectorAll('[data-ring]').forEach(el => { const c = +el.dataset.c; el.setAttribute('stroke-dashoffset', c * (1 - Math.max(0, Math.min(1, (+el.dataset.ring - Date.now()) / ((+el.dataset.ring - Date.now()) > 900000 ? 43200000 : 900000))))); });
     view.querySelectorAll('[data-rs]').forEach(el => {
       const ms = +el.dataset.rs - Date.now();
       el.textContent = ms > 0 ? (isEN() ? 'Resend code in 0:' : 'Gửi lại mã sau 0:') + String(Math.ceil(ms / 1000)).padStart(2, '0') : '';
@@ -327,7 +331,7 @@
   function providers(sid) {
     return Object.entries(PEOPLE).filter(([id, p]) => !p.hirer && !isBlocked(id) && p.services.some(x => x.s === sid))
       .map(([id, p]) => ({ id, p, sv: p.services.find(x => x.s === sid) }))
-      .sort((a, b) => (a.p.status === 'ready' ? 0 : 1) - (b.p.status === 'ready' ? 0 : 1) || a.p.dist - b.p.dist);
+      .sort((a, b) => (a.p.status === 'ready' ? 0 : 1) - (b.p.status === 'ready' ? 0 : 1) || (a.p.verified ? 0 : 1) - (b.p.verified ? 0 : 1) || a.p.dist - b.p.dist);
   }
   function svcSummary(sid) {
     const pr = providers(sid);
@@ -392,7 +396,7 @@
         else themSay(c, 'Ok bạn, mình nhận nhé. Mình gửi chốt đơn liền.', 3000, () => { c.st = 'accepted'; sys(c, n + ' đã nhận lời nhờ'); arm(c); });
       } else if (c.st === 'accepted') {
         themSay(c, null, 2600, () => {
-          c.st = 'proposed'; c.deadline = Date.now() + 15 * 60000;
+          c.st = 'proposed'; c.deadline = Date.now() + replyMs(c.when);
           if (!c.fromJob) { const sv = p.services && p.services.find(x => x.s === c.s); if (sv) { c.units = clone(sv.prices); c.ui = 0; c.qty = c.qty || 1; } }
           addMsg(c, 'them', '', 'chot'); notify(c, 'Đã gửi thẻ chốt đơn · chờ bạn đồng ý');
         });
@@ -519,13 +523,15 @@
     const nguoi = ctx.mode === 'nguoi';
     let list;
     if (nguoi) {
-      const pr = providers(sid);
-      list = pr.length ? `<p style="font-size:16px;line-height:1.5;margin:10px 0 14px">Mình hiểu bạn đang tìm <b>người làm</b>. ${pr.length} người nhận ${esc(c.name.toLowerCase())}, ai sẵn sàng ở trên:</p><div class="col gap12">` + pr.map(({ id, p, sv }) => {
+      const all = providers(sid), po = !!ctx.premOnly && isPrem();
+      const pr = po ? all.filter(x => x.p.premium) : all;
+      const pf = all.length ? `<div class="row mt12" style="gap:8px"><button class="chip${po ? ' on' : ''}" data-a="premFilter">${starIc(13, po ? '#C8F43C' : '#121212')} Chỉ người dùng Premium${isPrem() ? '' : ' ' + ic('crown', 13)}</button></div>` : '';
+      list = pf + (!pr.length && po ? `<div class="empty card mt16">${premium(40)}<b style="font-size:18px">Chưa có người dùng Premium nhận ${esc(c.name.toLowerCase())}</b><span class="t-sm">Tắt bộ lọc để xem tất cả ${all.length} người.</span><button class="btn pri sm auto mt8" data-a="premFilter">Xem tất cả</button></div>` : '') + (pr.length ? `<p style="font-size:16px;line-height:1.5;margin:10px 0 14px">Mình hiểu bạn đang tìm <b>người làm</b>. ${pr.length} người nhận ${esc(c.name.toLowerCase())}, ai sẵn sàng ở trên:</p><div class="col gap12">` + pr.map(({ id, p, sv }) => {
         const ready = p.status === 'ready';
         return `<div class="pc" data-go="/p/${id}?s=${sid}">${av(id, 64, { ring: ready, badge: p.premium ? starIc(10, '#C8F43C') : '' })}<span class="col grow gap4"><span class="row" style="gap:6px;font-size:16px;font-weight:700">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="row t-sm" style="gap:6px;color:var(--ink)">${starIc(13)} <b>${star(p.star)}</b> · ${km(p.dist)}</span><span class="row t-xs s" style="gap:6px;color:${ready ? '#4E7000' : 'var(--mut)'}"><span class="dot ${ready ? '' : 'hollow'}"></span>${ready ? 'Sẵn sàng' : 'Online 20 phút trước'}</span></span>
           <span class="col" style="align-items:flex-end;gap:8px"><span class="price" style="background:#FFD86B"><small>từ</small>${k(Math.min(...sv.prices.map(x => x[0])))}</span><button class="btn sm ${ready ? 'lime' : 'out'} auto" data-a="request" data-v="${id}|${sid}">Nhờ tí</button></span></div>`;
       }).join('') + '</div>'
-        : `<div class="empty card mt16">${svcIco(sid, 56)}<b style="font-size:18px">Chưa có ai nhận ${esc(c.name.toLowerCase())} quanh bạn</b><span class="t-sm">Đăng việc để người ở gần thấy và bấm Để tôi. Thường có người trong 10 phút.</span><button class="btn pri sm auto mt8" data-go="/post?s=${sid}">Đăng việc ${esc(c.name.toLowerCase())}</button></div>`;
+        : po ? '' : `<div class="empty card mt16">${svcIco(sid, 56)}<b style="font-size:18px">Chưa có ai nhận ${esc(c.name.toLowerCase())} quanh bạn</b><span class="t-sm">Đăng việc để người ở gần thấy và bấm Để tôi. Thường có người trong 10 phút.</span><button class="btn pri sm auto mt8" data-go="/post?s=${sid}">Đăng việc ${esc(c.name.toLowerCase())}</button></div>`);
     } else {
       const js = D.jobs.filter(j => j.s === sid && !isBlocked(j.by));
       list = js.length ? `<p style="font-size:16px;line-height:1.5;margin:10px 0 14px">Có ${js.length} việc ${esc(c.name.toLowerCase())} quanh bạn:</p><div class="col gap12">` + js.map(jobCard).join('') + '</div>'
@@ -587,7 +593,7 @@
       <div class="card mt12" style="padding:0 16px">${row('clock', 'Khi nào', esc(j.when)).replace('border-top:1px solid var(--line)', '')}${row('pin', 'Ở đâu', esc(j.place) + (j.online ? '' : ', ' + km(j.dist) + ' cách bạn'), j.online ? '' : 'Địa chỉ đầy đủ hiện khi bạn được chọn')}${row('note', 'Mô tả', esc(j.desc))}</div>
       <button class="card mt12 row" data-go="/p/${j.by}" style="padding:12px 16px;width:100%;text-align:left">${av(j.by, 44)}<span class="col grow"><span class="row" style="gap:6px;font-weight:700">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="t-xs">★ ${star(p.star)} · đã nhờ ${p.connects} việc</span></span>${ic('chevR')}</button>
       <div class="row mt12" style="gap:8px;flex-wrap:wrap"><span class="pill">${ic('check', 14)} Chỉ nhận người đã xác minh · bạn đủ điều kiện</span><span class="pill">${j.applicants + (ap ? 1 : 0)} người đã bấm Để tôi</span></div></div>
-      <div class="foot">${ap ? `<button class="btn pri lg" data-go="/chat/${ap.id}">Xem trò chuyện</button>` : `<button class="btn lime lg" data-a="apply" data-v="${j.id}" style="justify-content:space-between;padding:0 22px">Để tôi ${ic('arrow')}</button>`}<p class="t-xs center" style="margin:0">Người nhờ chọn trong 15 phút. Không được chọn thì bạn được báo.</p></div>`;
+      <div class="foot">${ap ? `<button class="btn pri lg" data-go="/chat/${ap.id}">Xem trò chuyện</button>` : `<button class="btn lime lg" data-a="apply" data-v="${j.id}" style="justify-content:space-between;padding:0 22px">Để tôi ${ic('arrow')}</button>`}<p class="t-xs center" style="margin:0">Người nhờ chọn trong ${isNowWhen(j.urgent ? '' : j.when) ? '15 phút' : '12 giờ'}. Không được chọn thì bạn được báo.</p></div>`;
   };
 
   /* Việc mình đăng – chờ người bấm Để tôi */
@@ -709,7 +715,7 @@
       if (rest.length) body += head('Cũng cần bạn', rest.length) + `<div class="card" style="overflow:hidden">${rest.map((x, i) => row(x, i, 'need')).join('')}</div>`;
       if (waiting.length) body += head('Đang chờ người khác', waiting.length) + `<div class="card" style="overflow:hidden">${waiting.map((x, i) => row(x, i, 'live')).join('')}</div>`;
       if (done.length) { body += head('Lịch sử', '', `<button class="link" data-a="toggleDone">${ui.showDone ? 'Ẩn' : 'Xem'}</button>`); if (ui.showDone) { const g = grp(done); body += Object.keys(g).map(l => `<p class="t-xs s" style="margin:4px 4px 6px">${l}</p><div class="card" style="overflow:hidden;margin-bottom:10px">${g[l].map((x, i) => row(x, i, 'done')).join('')}</div>`).join(''); } }
-      body = `<div class="row" style="gap:8px;margin-top:12px"><span class="pill" style="background:#EEF8D6;color:#4E7000;height:32px;padding:0 12px;font-size:13px">7 ngày · kiếm +${k(earn)}</span><span class="pill" style="height:32px;padding:0 12px;font-size:13px">chi −${k(spend)}</span></div>` + body;
+      body = `<div class="row" data-go="/income" style="gap:8px;margin-top:12px;cursor:pointer"><span class="pill" style="background:#EEF8D6;color:#4E7000;height:32px;padding:0 12px;font-size:13px">7 ngày · kiếm +${k(earn)}</span><span class="pill" style="height:32px;padding:0 12px;font-size:13px">chi −${k(spend)}</span>${ic('chevR', 16)}</div>` + body;
     }
     else // Kiểu C: một danh sách, trạng thái là một nhãn màu ngắn, không có nút
     if (V === 'c' && items.length) {
@@ -1063,6 +1069,8 @@
   };
   SHEETS.limit = () => `<div class="sbody center"><span class="ico lime" style="width:56px;height:56px;border-radius:99px;margin:0 auto">${ic('crown', 26)}</span><h2 class="h-lg mt12">Hôm nay bạn dùng hết ${FREE_LIMIT} lượt rồi</h2><p class="t-sm mt8">Gói miễn phí có ${FREE_LIMIT} lượt chủ động mỗi ngày. Lượt mới sẽ có lại vào ngày mai. Nhận lời nhờ từ người khác vẫn miễn phí.</p></div>
     <div class="foot"><button class="btn pri lg" data-a="goPremium">Xem Premium · ${premPrice()}/tháng</button><button class="link" style="align-self:center" data-a="closeSheet">Để mai</button></div>`;
+  SHEETS.premOnly = () => `<div class="sbody center"><span class="ico lime" style="width:56px;height:56px;border-radius:99px;margin:0 auto">${ic('crown', 26)}</span><h2 class="h-lg mt12">Lọc người dùng Premium</h2><p class="t-sm mt8">Bộ lọc này dành cho tài khoản Premium. Người dùng Premium trả phí hằng tháng nên thường trả lời nhanh và nhận việc nghiêm túc hơn.</p></div>
+    <div class="foot"><button class="btn pri lg" data-a="goPremium">Xem Premium · ${premPrice()}/tháng</button><button class="link" style="align-self:center" data-a="closeSheet">Để sau</button></div>`;
   SHEETS.about = () => `<div class="sbody"><h2 class="h-lg">Về bản demo này</h2><div class="col gap12 mt12 t-sm" style="color:var(--ink);font-size:15px">
     <p style="margin:0">Đây là bản bấm thử để kiểm tra trải nghiệm. Dữ liệu là dữ liệu mẫu cố định, không có máy chủ, không gửi tin nhắn hay tiền thật.</p>
     <p style="margin:0"><b>Phía bên kia là giả lập:</b> khi bạn nhờ ai, vài giây sau họ tự trả lời, gửi chốt đơn, báo xong, xác nhận tiền. Thu Hà luôn từ chối. Hoàng Nam không bao giờ trả lời (nhờ anh ấy rồi bấm <b>Tua nhanh 15 phút</b> trong Cá nhân để thử hết giờ). Quốc Bảo lần đầu luôn báo chưa thấy tiền.</p>
@@ -1119,6 +1127,7 @@
     else if (then === 'addSvc') { const my = providers(sid)[0]; ui.draft.push({ s: sid, note: '', prices: [[my ? my.sv.prices[0][0] : 100000, my ? my.sv.prices[0][1] : 'lần']] }); refresh(); }
   };
   A.setWhen = (w) => { ctx.when = w; save(); refresh(); };
+  A.premFilter = () => { if (!isPrem()) { openSheet('premOnly'); return; } ctx.premOnly = !ctx.premOnly; save(); refresh(); };
   A.setPfSvc = (s) => { ui.pfSvc = s; refresh(); };
   A.request = (v, ov) => {
     const [pid, sid] = v.split('|'); const p = person(pid); const sv = p.services.find(x => x.s === sid) || p.services[0];
@@ -1127,7 +1136,7 @@
     if (!gate()) return;
     const q = (ov && ov.q) || (ctx.q && matchService(ctx.q) === sv.s ? cleanQ(ctx.q) : CAT[sv.s].name);
     const when = (ov && ov.when) || ctx.when || 'Ngay bây giờ';
-    const c = { id: nid('c'), role: 'A', pid, s: sv.s, tu: ov && ov.q ? 1 : 0, title: q.charAt(0).toUpperCase() + q.slice(1), desc: q, units: clone(sv.prices), ui: 0, qty: 1, when, place: AREA, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'sent', deadline: Date.now() + 15 * 60000, t: Date.now(), msgs: [] };
+    const c = { id: nid('c'), role: 'A', pid, s: sv.s, tu: ov && ov.q ? 1 : 0, title: q.charAt(0).toUpperCase() + q.slice(1), desc: q, units: clone(sv.prices), ui: 0, qty: 1, when, place: AREA, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'sent', deadline: Date.now() + replyMs(when), t: Date.now(), msgs: [] };
     sys(c, 'Bạn đã gửi lời nhờ cho ' + p.name);
     if (ov && ov.q) { addMsg(c, 'me', ov.q); c.msgs[c.msgs.length - 1].u = 1; addMsg(c, 'me', `${when}, ${k(sv.prices[0][0])}/${sv.prices[0][1]} nhé. Bạn tới được không?`); }
     else addMsg(c, 'me', `Mình cần ${q.toLowerCase()} ${when.toLowerCase()}, ${k(sv.prices[0][0])}/${sv.prices[0][1]} nhé. Bạn tới được không?`);
@@ -1188,7 +1197,7 @@
   A.composeChot = (id) => { ui.cu = undefined; openSheet('compose', { id }); };
   A.cUnit = (j) => { ui.cu = +j; ui.cq = 1; refresh(); };
   A.cQty = (d) => { ui.cq = Math.min(20, Math.max(1, ui.cq + +d)); refresh(); };
-  A.sendChot = (id) => { const c = convo(id); c.units = clone(ui.units); c.ui = ui.cu; c.qty = ui.cq; c.st = 'proposed'; c.deadline = Date.now() + 15 * 60000; ui.sheet = null; addMsg(c, 'me', '', 'chot'); save(); refresh(); arm(c); };
+  A.sendChot = (id) => { const c = convo(id); c.units = clone(ui.units); c.ui = ui.cu; c.qty = ui.cq; c.st = 'proposed'; c.deadline = Date.now() + replyMs(c.when); ui.sheet = null; addMsg(c, 'me', '', 'chot'); save(); refresh(); arm(c); };
   A.report = (id) => { if (!S.me.bank) { openSheet('needBank', { id }); return; } reportDone(id); };
   function reportDone(id) { const c = convo(id); c.st = 'reported'; sys(c, 'Bạn báo xong'); addMsg(c, 'me', '', 'pay'); save(); refresh(); arm(c); }
   A.goBank = (id) => { ui.sheet = null; go('/bank?then=' + id); };
@@ -1218,7 +1227,7 @@
     if (!gate()) return;
     const j = D.jobs.find(x => x.id === jid);
     const my = S.me.services.find(x => x.s === j.s);
-    const c = { id: nid('c'), role: 'B', pid: j.by, jobId: j.id, s: j.s, title: j.title, desc: j.desc, units: my ? [[j.price, j.unit]].concat(my.prices.filter(p => p[1] !== j.unit)) : [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: j.place, addr: j.online ? 'Online' : 'Số 30, ' + j.place, st: 'applied', deadline: Date.now() + 15 * 60000, t: Date.now(), msgs: [] };
+    const c = { id: nid('c'), role: 'B', pid: j.by, jobId: j.id, s: j.s, title: j.title, desc: j.desc, units: my ? [[j.price, j.unit]].concat(my.prices.filter(p => p[1] !== j.unit)) : [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: j.place, addr: j.online ? 'Online' : 'Số 30, ' + j.place, st: 'applied', deadline: Date.now() + replyMs(j.urgent ? 'Ngay bây giờ' : j.when), t: Date.now(), msgs: [] };
     sys(c, 'Bạn đã bấm Để tôi'); addMsg(c, 'me', 'Mình nhận việc này, tới được trong ~10 phút ạ.');
     spend(); S.convos.unshift(c); save(); go('/chat/' + c.id);
   };
@@ -1232,7 +1241,7 @@
   A.postJob = () => {
     const sid = ui.ps; if (!sid || !(ui.price >= 10000)) return;
     if (!gate()) return;
-    const j = { id: nid('m'), s: sid, title: (ui.pt || '').trim() || CAT[sid].name, desc: ui.pd || '', price: ui.price, unit: 'lần', when: ui.pw, place: AREA, st: 'open', applicants: [], t: Date.now(), deadline: Date.now() + 15 * 60000 };
+    const j = { id: nid('m'), s: sid, title: (ui.pt || '').trim() || CAT[sid].name, desc: ui.pd || '', price: ui.price, unit: 'lần', when: ui.pw, place: AREA, st: 'open', applicants: [], t: Date.now(), deadline: Date.now() + replyMs(ui.pw) };
     spend(); S.myJobs.unshift(j); save(); go('/myjob/' + j.id, 'replace');
     toast('Đã đăng việc', 'Đang báo cho người quanh bạn…', { emoji: '📣' });
   };

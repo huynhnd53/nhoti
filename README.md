@@ -42,11 +42,15 @@ Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**.
 - **Báo cáo và chặn**: trong chat bấm nút ba chấm → Báo cáo (chọn lý do, có thể chặn luôn) hoặc Chặn. Người bị chặn biến mất khỏi Hoạt động và kết quả tìm. Bỏ chặn ở Cá nhân → Người đã chặn.
 - **Trang web công khai**: mở `web.html` (link: .../nhoti/web.html). Trang chủ chỉ có ảnh, tên, dòng nổi bật. Gõ tìm, lọc theo dịch vụ, bấm một người để xem chi tiết (giới thiệu, việc nhận và giá, khu vực, tại chỗ hay online, mạng xã hội) (`web.html#/u/minhtuan`). Điền yêu cầu → **Nhờ ngay** → chưa đăng nhập thì được mời đăng nhập, xong app tự gửi lời nhờ đã điền; đã đăng nhập thì mở thẳng app. 
 - **Ngôn ngữ và khu vực**: màn chào có nút đổi Tiếng Việt / English. Cá nhân → Ngôn ngữ và khu vực để chọn thêm khu vực: Việt Nam (đ, km, VietQR/ngân hàng) hoặc United States (USD, dặm, Zelle/Venmo/Cash App/PayPal). Tiền mặt luôn có. Giá quy đổi tạm (5.000đ ≈ 1$), địa điểm mẫu vẫn ở Hà Nội.
+- **Hạn trả lời 12 giờ**: chọn *Tối nay*, *Ngày mai* hoặc *Cuối tuần* trước khi nhờ → lời nhờ và chốt đơn có hạn 12 giờ (việc *Ngay bây giờ* vẫn 15 phút). Đơn Dọn nhà của Lan Anh có sẵn để xem.
+- **Premium**: Cá nhân → Gói trả phí (199k/tháng, miễn phí 3 lượt chủ động mỗi ngày). Ở kết quả tìm có nút **Chỉ người dùng Premium**: chưa có Premium thì mở lời mời, có rồi thì lọc (thử *Khiêng vác* hoặc *Dọn dẹp*).
+- **Xác minh và xếp hạng**: Cá nhân → Xác minh ID/Passport. Người đã xác minh có huy hiệu và đứng trên người chưa xác minh trong kết quả.
+- **Thu nhập**: bấm dòng *7 ngày · kiếm / chi* ở Hoạt động (hoặc Cá nhân → Thu nhập) để xem theo ngày và theo tuần.
 - **Cá nhân**: bật/tắt Nhận việc, sửa dịch vụ nhiều đơn vị giá, tài khoản nhận tiền, đặt lại dữ liệu demo.
 
 ## Ghi chú
 
 - Trạng thái lưu trong trình duyệt của từng máy (localStorage). App mở từ màn hình chính có bộ nhớ riêng, tách với Safari.
 - Muốn làm lại từ đầu: Cá nhân → **Đặt lại dữ liệu demo** (bấm 2 lần).
-- Chưa làm trong demo: gửi ảnh, xác minh giấy tờ, gói trả phí, trang thu nhập, lịch sử tìm kiếm, bản đồ.
+- Chưa làm trong demo: gửi ảnh, thanh toán Premium thật, lịch sử tìm kiếm, bản đồ, thông báo đẩy.
 - Lời nhờ, chốt đơn và việc đăng có đồng hồ 15 phút thật: để máy lâu rồi mở lại sẽ thấy đơn đã hết giờ. Bấm Đặt lại dữ liệu demo để có đơn mới.

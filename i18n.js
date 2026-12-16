@@ -209,3 +209,12 @@ window.NHOTI_EN_RULES.unshift(
 );
 Object.assign(window.NHOTI_EN, {" / tháng": " / month"});
 Object.assign(window.NHOTI_EN, {"Hồ sơ tương tự": "Similar profiles"});
+Object.assign(window.NHOTI_EN, {
+"Người nhờ chọn trong 12 giờ. Không được chọn thì bạn được báo.": "The requester picks within 12 hours. You'll be told if you're not chosen.",
+"Chỉ người dùng Premium": "Premium users only", "Lọc người dùng Premium": "Filter Premium users", "Xem tất cả": "See all",
+"Bộ lọc này dành cho tài khoản Premium. Người dùng Premium trả phí hằng tháng nên thường trả lời nhanh và nhận việc nghiêm túc hơn.": "This filter is for Premium accounts. Premium users pay monthly, so they tend to reply faster and take jobs more seriously."
+});
+window.NHOTI_EN_RULES.unshift(
+  [/Chưa có người dùng Premium nhận (.+)/g, 'No Premium users offer $1 yet'],
+  [/Tắt bộ lọc để xem tất cả (\d+) người\./g, 'Turn off the filter to see all $1 people.']
+);
