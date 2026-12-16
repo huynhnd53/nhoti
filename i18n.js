@@ -216,5 +216,6 @@ Object.assign(window.NHOTI_EN, {
 });
 window.NHOTI_EN_RULES.unshift(
   [/Chưa có người dùng Premium nhận (.+)/g, 'No Premium users offer $1 yet'],
-  [/Tắt bộ lọc để xem tất cả (\d+) người\./g, 'Turn off the filter to see all $1 people.']
+  [/Tắt bộ lọc để xem tất cả (\d+) người\./g, 'Turn off the filter to see all $1 people.'],
+  [/^chi −/g, 'spent −']
 );
