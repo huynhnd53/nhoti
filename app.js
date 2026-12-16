@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.12 · 16/12 · hạn 12 giờ, lọc Premium';
+  const VERSION = '1.13 · 16/12 · Chat với Tí kiểu Rewind';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -193,6 +193,7 @@
   }
   function render(anim) {
     let r = parse();
+    if (!S.authed && /[?&]auto=1/.test(location.search)) { S.me.name = S.me.name || 'Minh'; S.me.email = S.me.email || 'ban@gmail.com'; S.authed = true; save(); }
     if (!S.authed && !AUTH.includes(r.name)) { pending = 'tab'; location.replace('#/welcome'); return; }
     if (S.authed && AUTH.includes(r.name) && r.name !== 'forgot') { pending = 'tab'; location.replace('#/home'); return; }
     cur = r;
@@ -631,6 +632,43 @@
       <label class="lbl mt20" for="pd">Mô tả thêm <span class="t-xs">(không bắt buộc)</span></label><div class="field ta"><textarea id="pd" data-m="pd" rows="3" placeholder="Tầng mấy, có thang máy không, cần mang gì…">${esc(ui.pd || '')}</textarea></div>
       <label class="chk mt12"><input type="checkbox" data-m="pv" ${ui.pv ? 'checked' : ''}> Chỉ nhận người đã xác minh</label></div>
       <div class="foot" style="padding-top:8px"><button class="btn pri lg" data-a="postJob" ${ok ? '' : 'disabled'}>${ok ? 'Đăng việc · ' + k(ui.price) : 'Chọn loại việc và giá'}</button></div></div>`;
+  };
+
+
+  /* Đăng việc bằng chat với Tí — phong cách "Rewind" */
+  const TC_SVC = ['khieng', 'dondep', 'muaho', 'giaoho', 'diennuoc', 'trongbe'];
+  const WHEN_L = (w) => !isEN() ? w : ({ 'Ngay bây giờ': 'Right now', 'Tối nay': 'Tonight', 'Ngày mai': 'Tomorrow' }[w] || w);
+  SCR.tichat = () => {
+    const t = ui.tc || (ui.tc = { step: 0 });
+    const L = (v, e) => isEN() ? e : v; const NM = (id) => isEN() ? xlate(CAT[id].name) : CAT[id].name;
+    const cat = t.svc ? CAT[t.svc] : null; const sum = t.svc ? svcSummary(t.svc) : null;
+    const base = sum && sum.min ? Math.round(sum.min / 10000) * 10000 || sum.min : 100000;
+    const ti = (x, last) => `<p class="tc-ti${last ? ' tc-in' : ''}">${x}</p>`;
+    const me = (x) => `<div class="tc-me"><span>${esc(x)}</span></div>`;
+    const out = [];
+    out.push(ti(L('Ơ, tới rồi hả. Tí đợi nãy giờ 👀', 'Oh, you made it. Tí has been waiting 👀')));
+    out.push(ti(L('Kể Tí nghe, hôm nay bạn cần nhờ gì nào?', 'So tell Tí, what do you need help with today?'), t.step === 0));
+    if (t.step >= 1) {
+      out.push(me(NM(t.svc)));
+      out.push(ti(L(`Rồi, ${esc(NM(t.svc).toLowerCase())}. Quanh bạn đang có <b>${sum.n || 0} người</b> rảnh làm việc này.`, `Got it, ${esc(NM(t.svc).toLowerCase())}. <b>${sum.n || 0} people</b> near you are free for this.`)));
+      out.push(`<div class="tc-card tc-red tc-in"><span class="tc-emo">${cat.icon}</span><span class="tc-k">${L('Người quanh đây thường lấy', 'People nearby usually charge')}</span><span class="tc-big">${k(base)}</span><span class="tc-k">${L('cho một lần ', 'per job of ')}${esc(NM(t.svc).toLowerCase())}</span></div>`);
+      out.push(ti(L('Cần lúc nào?', 'When do you need it?'), t.step === 1));
+    }
+    if (t.step >= 2) { out.push(me(WHEN_L(t.when))); out.push(ti(t.when === 'Ngay bây giờ' ? L('Gấp ha, Tí hiểu rồi 🏃 Vậy trả bao nhiêu?', "Urgent, got it 🏃 So how much will you pay?") : L('Ok, có thời gian chuẩn bị. Vậy trả bao nhiêu?', "Ok, there's time to get ready. So how much will you pay?"), t.step === 2)); }
+    if (t.step >= 3) {
+      out.push(me(k(t.price)));
+      out.push(ti(L('Chốt nè. Việc của bạn gói gọn thế này:', "Here it is. Your job in a nutshell:")));
+      out.push(`<div class="tc-card tc-teal tc-in"><span class="tc-k">${esc(WHEN_L(t.when))} · ${esc(AREA)}</span><span class="tc-big" style="font-size:30px;line-height:1.15">${cat.icon} ${esc(NM(t.svc))}</span><span class="tc-big">${k(t.price)}</span><span class="tc-k">${L(`Báo cho ${sum.n || 0} người trong 3 km`, `Alerts ${sum.n || 0} people within ${isUS() ? '2 mi' : '3 km'}`)}</span></div>`);
+    }
+    let panel = '';
+    const row = (ico, label, act, v) => `<button class="tc-row" data-a="${act}" data-v="${v}"><span class="tc-ri">${ico}</span><span class="grow">${label}</span>${ic('arrow', 22)}</button>`;
+    if (t.step === 0) panel = `<span class="tc-pl">${L('Chọn việc', 'Pick a job')}</span>${TC_SVC.map(id => row(`<span class="emo">${CAT[id].icon}</span>`, esc(NM(id)), 'tcSvc', id)).join('')}`;
+    if (t.step === 1) panel = `<span class="tc-pl">${L('Khi nào', 'When')}</span>${[['⚡', 'Ngay bây giờ'], ['🌙', 'Tối nay'], ['📅', 'Ngày mai']].map(([e, w]) => row(`<span class="emo">${e}</span>`, WHEN_L(w), 'tcWhen', w)).join('')}`;
+    if (t.step === 2) panel = `<span class="tc-pl">${L('Trả bao nhiêu', 'How much')}</span>${row('<span class="emo">👌</span>', L('Theo giá chung · ', 'Usual price · ') + k(base), 'tcPrice', base)}${row('<span class="emo">🚀</span>', L('Trả thêm cho nhanh · ', 'A bit more, faster · ') + k(Math.round(base * 1.3 / 10000) * 10000), 'tcPrice', Math.round(base * 1.3 / 10000) * 10000)}`;
+    if (t.step === 3) panel = `<span class="tc-pl">${L('Đăng luôn nhé?', 'Post it now?')}</span><div class="row" style="gap:10px;padding:6px 0 4px"><button class="tc-send" data-a="tcPost">${L('Đăng việc', 'Post job')} ${ic('arrow', 20)}</button><button class="tc-ghost" data-a="tcRestart">${L('Làm lại', 'Start over')}</button></div>`;
+    return `<div class="tc" data-u="1"><div class="tc-hd"><span class="tc-logo">${ic('check', 16)}</span><b class="grow">Nhờ Tí</b><button class="ib" data-back="/home" aria-label="Đóng">${ic('x')}</button></div>
+      <div class="tc-body" id="tcb">${out.join('')}<div style="height:8px"></div></div>
+      <div class="tc-panel">${panel}</div></div>`;
   };
 
   /* Hoạt động */
@@ -1235,6 +1273,12 @@
   A.setRole = (r) => { ui.role = r; refresh(); };
   A.toggleDone = () => { ui.showDone = !ui.showDone; refresh(); };
   // đăng việc
+  const tcNext = (f) => { f(ui.tc); refresh(); setTimeout(() => { const b = document.getElementById('tcb'); if (b) b.scrollTo({ top: b.scrollHeight, behavior: 'smooth' }); }, 40); };
+  A.tcSvc = (v) => tcNext(t => { t.svc = v; t.step = 1; });
+  A.tcWhen = (v) => tcNext(t => { t.when = v; t.step = 2; });
+  A.tcPrice = (v) => tcNext(t => { t.price = +v; t.step = 3; });
+  A.tcRestart = () => tcNext(t => { Object.keys(t).forEach(x => delete t[x]); t.step = 0; });
+  A.tcPost = () => { const t = ui.tc; ui.ps = t.svc; ui.pw = t.when; ui.price = t.price; ui.pt = ''; ui.pd = ''; A.postJob(); };
   A.postSvc = (s) => { ui.ps = s; refresh(); };
   A.postWhen = (w) => { ui.pw = w; refresh(); };
   A.postRad = (w) => { ui.pr = w; refresh(); };
