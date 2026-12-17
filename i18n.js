@@ -219,3 +219,7 @@ window.NHOTI_EN_RULES.unshift(
   [/Tắt bộ lọc để xem tất cả (\d+) người\./g, 'Turn off the filter to see all $1 people.'],
   [/^chi −/g, 'spent −']
 );
+Object.assign(window.NHOTI_EN, {"giá chung": "usual"});
+window.NHOTI_EN_RULES.unshift(
+  [/^\s*Người quanh đây thường lấy (từ |khoảng )?(.+?) cho việc này\.\s*$/g, (m, a, v) => 'People nearby usually charge ' + (a && a.trim() === 'khoảng' ? 'about ' : 'from ') + v + ' for this.']
+);

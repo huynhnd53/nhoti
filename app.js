@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.13 · 16/12 · Chat với Tí kiểu Rewind';
+  const VERSION = '1.13.1 · 17/12 · Mức giá gợi ý khi đăng việc';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -612,11 +612,18 @@
   };
 
   /* Đăng việc nhanh */
+  function postPresets(sid) {
+    const step = isUS() ? 25000 : 10000; const r = (v) => Math.max(step, Math.ceil(v / step - 0.001) * step);
+    const sm = sid ? svcSummary(sid) : null; const b = sm && sm.min ? r(sm.min) : 100000;
+    return [...new Set([b, r(b * 1.5), r(b * 2)])];
+  }
   SCR.post = (r) => {
-    if (ui.ps === undefined) { ui.ps = r.q.s || ''; ui.pw = 'Ngay bây giờ'; ui.pr = 'Trong 3 km'; }
+    if (ui.ps === undefined) { ui.ps = r.q.s || ''; ui.pw = 'Ngay bây giờ'; ui.pr = 'Trong 3 km'; if (ui.ps && !ui.price) ui.price = postPresets(ui.ps)[0]; }
+    if (ui.price && ui.pother === undefined) ui.pother = !postPresets(ui.ps).includes(ui.price);
     const top6 = ['khieng', 'dondep', 'muaho', 'giaoho', 'diennuoc', 'trongbe'];
     if (ui.ps && !top6.includes(ui.ps)) top6.unshift(ui.ps);
     const ok = ui.ps && (ui.price || 0) >= 10000;
+    const pp = postPresets(ui.ps);
     const chips = (arr, key, act) => arr.map(x => `<button class="chip${ui[key] === x ? ' on' : ''}" data-a="${act}" data-v="${x}">${x}</button>`).join('');
     return `<div style="height:calc(var(--st) + 40px);flex-shrink:0;background:rgba(18,18,18,.38)" data-back="/home"></div>
       <div class="scr" style="position:relative;flex:1;border-radius:28px 28px 0 0;margin-top:-28px;box-shadow:0 -10px 40px rgba(0,0,0,.12)"><div class="grab" style="width:40px;height:5px;border-radius:9px;background:#D4D2CA;margin:10px auto 0"></div>
@@ -625,7 +632,8 @@
       <span class="lbl">Loại việc</span><div class="row" style="flex-wrap:wrap;gap:8px">${top6.map(s => `<button class="chip${ui.ps === s ? ' on' : ''}" data-a="postSvc" data-v="${s}"><span class="emo">${CAT[s].icon}</span>${esc(CAT[s].name)}</button>`).join('')}<button class="chip" style="border:1.5px dashed var(--ink)" data-a="openCatalog" data-v="postSvc">Khác…</button></div>
       <label class="lbl mt20" for="pt">Việc cụ thể <span class="t-xs">(không bắt buộc)</span></label><div class="field"><input id="pt" data-m="pt" placeholder="${ui.ps ? 'Vd: ' + esc(CAT[ui.ps].name.toLowerCase()) + ' 2 phòng' : 'Vd: khiêng tủ xuống tầng 1'}" value="${esc(ui.pt || '')}"></div>
       <span class="lbl mt20">Khi nào</span><div class="row" style="flex-wrap:wrap;gap:8px">${chips(['Ngay bây giờ', 'Tối nay', 'Ngày mai'], 'pw', 'postWhen')}</div>
-      <label class="lbl mt20" for="pp">Bao nhiêu tiền</label><div class="field"><input id="pp" inputmode="numeric" data-money="price" data-r placeholder="${isUS() ? 'Vd: 30' : 'Vd: 150.000'}" value="${ui.price ? toDisp(ui.price).toLocaleString(loc()) : ''}"><span class="t-sm s">${csym()}</span></div>
+      <span class="lbl mt20">Bao nhiêu tiền</span><div class="row" style="flex-wrap:wrap;gap:8px">${pp.map((v, i) => `<button class="chip${!ui.pother && ui.price === v ? ' on' : ''}" data-a="postAmt" data-v="${v}">${k(v)}${i === 0 && ui.ps && svcSummary(ui.ps).n ? '<span class="t-xs" style="margin-left:6px;color:inherit;opacity:.7">giá chung</span>' : ''}</button>`).join('')}<button class="chip${ui.pother ? ' on' : ''}" style="${ui.pother ? '' : 'border:1.5px dashed var(--ink)'}" data-a="postAmt" data-v="other">Khác…</button></div>
+      ${ui.pother ? `<div class="field mt8"><input id="pp" inputmode="numeric" data-money="price" data-r placeholder="${isUS() ? 'Vd: 30' : 'Vd: 150.000'}" value="${ui.price ? toDisp(ui.price).toLocaleString(loc()) : ''}"><span class="t-sm s">${csym()}</span></div>` : ''}
       ${ui.ps ? `<p class="t-xs" style="margin:6px 0 0">Người quanh đây thường lấy ${svcSummary(ui.ps).n ? 'từ ' + vnd(svcSummary(ui.ps).min) : 'khoảng 100.000đ'} cho việc này.</p>` : ''}
       <span class="lbl mt20">Ở đâu</span><div class="field">${ic('pin', 18)}<input data-m="pa" value="${esc(ui.pa || 'Vị trí hiện tại · ' + AREA)}"></div>
       <div class="row mt8" style="flex-wrap:wrap;gap:8px">${chips(['Trong 1 km', 'Trong 3 km', 'Trong 5 km'], 'pr', 'postRad')}</div>
@@ -1279,7 +1287,8 @@
   A.tcPrice = (v) => tcNext(t => { t.price = +v; t.step = 3; });
   A.tcRestart = () => tcNext(t => { Object.keys(t).forEach(x => delete t[x]); t.step = 0; });
   A.tcPost = () => { const t = ui.tc; ui.ps = t.svc; ui.pw = t.when; ui.price = t.price; ui.pt = ''; ui.pd = ''; A.postJob(); };
-  A.postSvc = (s) => { ui.ps = s; refresh(); };
+  A.postSvc = (s) => { const was = ui.ps && !ui.pother && postPresets(ui.ps)[0] === ui.price; ui.ps = s; if (!ui.pother && (!ui.price || was)) ui.price = postPresets(s)[0]; refresh(); };
+  A.postAmt = (v) => { if (v === 'other') { ui.pother = true; ui.price = 0; refresh(); setTimeout(() => { const e = document.getElementById('pp'); if (e) e.focus(); }, 60); return; } ui.pother = false; ui.price = +v; refresh(); };
   A.postWhen = (w) => { ui.pw = w; refresh(); };
   A.postRad = (w) => { ui.pr = w; refresh(); };
   A.postJob = () => {
