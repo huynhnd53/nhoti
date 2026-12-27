@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.13.1 · 17/12 · Mức giá gợi ý khi đăng việc';
+  const VERSION = '1.14 · 27/12';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -130,15 +130,33 @@
   }
   function fresh() {
     return {
-      v: 1, authed: false, seq: 100, cancels: 2, blocked: [], reports: [], lang: (S && S.lang) || undefined, region: (S && S.region) || undefined,
+      v: 1, authed: false, seq: 100, cancels: 2, blocked: [], blockAfter: [], hist: [], reports: [], lang: (S && S.lang) || undefined, region: (S && S.region) || undefined,
       me: { name: '', email: '', working: true, verifiedOnly: false, bank: null,
         services: [{ s: 'khieng', note: 'Có xe ba gác', prices: [[150000, 'chuyến'], [80000, 'giờ']] }, { s: 'dondep', note: '', prices: [[80000, 'giờ'], [600000, 'căn']] }] },
       convos: seedConvos(), myJobs: [], ctx: { mode: 'nguoi', q: '' }
     };
   }
   function load() { try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.v === 1) return x; } catch (e) { } return fresh(); }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-  S = load(); S.blocked = S.blocked || []; S.reports = S.reports || [];
+  /* Chặn khi đang có đơn làm dở: ghi nhận, xong đơn mới chặn */
+  const LIVE_ST = ['working', 'reported', 'billSent'];
+  const liveWith = pid => S.convos.some(c => c.pid === pid && LIVE_ST.includes(c.st));
+  const willBlock = pid => (S.blockAfter || []).includes(pid);
+  function flushBlocks() {
+    if (!S || !S.blockAfter || !S.blockAfter.length) return;
+    S.blockAfter.filter(pid => !liveWith(pid)).forEach(pid => {
+      S.blockAfter = S.blockAfter.filter(x => x !== pid); closeOpen(pid); if (!isBlocked(pid)) S.blocked.push(pid);
+      setTimeout(() => toast('Đã chặn ' + person(pid).name, 'Đơn đã xong nên lệnh chặn có hiệu lực.', { emoji: '🚫' }), 900);
+    });
+  }
+  // Lời nhờ còn chờ, chưa chốt: đóng luôn khi chặn
+  function closeOpen(pid) {
+    S.convos.filter(c => c.pid === pid).forEach(c => {
+      const to = c.role === 'A' ? { sent: 'cancelled', accepted: 'cancelled', proposed: 'cancelled' }[c.st] : { incoming: 'declinedMe', applied: 'notChosen', accepted: 'cancelled', proposed: 'cancelled' }[c.st];
+      if (to) { c.st = to; c.deadline = 0; }
+    });
+  }
+  function save() { flushBlocks(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  S = load(); S.blocked = S.blocked || []; S.reports = S.reports || []; S.blockAfter = S.blockAfter || []; S.hist = S.hist || [];
   { const nl = String(navigator.language || 'vi').toLowerCase(); let wp = {}; try { wp = JSON.parse(localStorage.getItem('nhoti-web-prefs') || '{}') || {}; } catch (e) { } if (!S.lang) S.lang = wp.lang || (nl.startsWith('vi') ? 'vi' : 'en'); if (!S.region) S.region = wp.region || (nl === 'en-us' ? 'US' : 'VN'); }
   ctx = S.ctx;
   const convo = id => S.convos.find(c => c.id === id);
@@ -305,9 +323,9 @@
   /* ---------- mảnh giao diện dùng chung ---------- */
   function av(pid, size, o) {
     o = o || {};
-    const p = pid === 'me' ? { name: S.me.name || 'Bạn', color: '#C8F43C' } : person(pid);
+    const p = pid === 'me' ? { name: S.me.name || 'Bạn', color: '#C8F43C', photo: S.me.photo } : person(pid);
     const ini = lastWord(p.name).charAt(0).toUpperCase();
-    return `<span class="av${o.ring ? ' ring' : ''}" style="width:${size}px;height:${size}px;background:${p.color};font-size:${Math.round(size * 0.4)}px">${esc(ini)}${o.badge ? `<span class="badge">${o.badge}</span>` : ''}</span>`;
+    return `<span class="av${o.ring ? ' ring' : ''}" style="width:${size}px;height:${size}px;background:${p.color};font-size:${Math.round(size * 0.4)}px">${p.photo ? `<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : esc(ini)}${o.badge ? `<span class="badge">${o.badge}</span>` : ''}</span>`;
   }
   const svcIco = (sid, size, lime) => `<span class="ico emo${lime ? ' lime' : ''}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.5)}px">${(CAT[sid] || {}).icon || '✨'}</span>`;
   const backBtn = (fb) => `<button class="ib" data-back="${fb || '/home'}" aria-label="Quay lại">${ic('back')}</button>`;
@@ -474,9 +492,26 @@
       <div class="foot"><button class="btn pri lg" data-a="otpNext" ${v.length === 6 ? '' : 'disabled'}>Xác nhận</button></div>`;
   };
   SCR.otp.focus = '#otp';
+  const avatarPick = () => `<button data-a="pickAvatar" aria-label="Chọn ảnh đại diện" style="position:relative;width:104px;height:104px;border-radius:999px;background:var(--vio);border:none;padding:0">${ui.ph ? `<img src="${ui.ph}" alt="" style="width:104px;height:104px;border-radius:999px;object-fit:cover;display:block">` : ui.nm ? `<span style="font-size:40px;font-weight:700">${esc(lastWord(ui.nm).charAt(0).toUpperCase())}</span>` : ''}<span style="position:absolute;right:0;bottom:0;width:36px;height:36px;border-radius:99px;background:var(--ink);display:flex;align-items:center;justify-content:center;border:3px solid var(--bg)">${ic('camera', 16, { stroke: '#C8F43C' })}</span></button>`;
+  const slugOf = pid => norm(person(pid).name).trim().replace(/[^a-z0-9]+/g, '');
+  // Link trang web của mình; trùng tên người khác thì thêm số
+  const mySlug = () => { const b = norm(S.me.name).trim().replace(/[^a-z0-9]+/g, '') || 'toi'; return Object.keys(PEOPLE).some(id => !PEOPLE[id].hirer && slugOf(id) === b) ? b + '2' : b; };
+  const SOCS = [['facebook', 'Facebook', 'ten.cua.ban'], ['instagram', 'Instagram', 'ten.cua.ban'], ['tiktok', 'TikTok', '@tencuaban'], ['zalo', 'Zalo', '09•• ••• 123']];
+  /* Sửa hồ sơ: dùng chung cho app và trang web công khai */
+  SCR.edit = () => {
+    const me = S.me;
+    if (ui.nm === undefined) { ui.nm = me.name; ui.ph = me.photo || ''; ui.mt = me.tag || ''; ui.mi = me.intro || ''; SOCS.forEach(([key]) => { ui['so_' + key] = (me.social || {})[key] || ''; }); }
+    return `${top('Sửa hồ sơ', { fb: '/me' })}<div class="body pad" style="padding-top:12px;padding-bottom:16px">
+      <div class="col" style="align-items:center;gap:8px">${avatarPick()}${ui.ph ? '<button class="link" data-a="rmAvatar">Bỏ ảnh</button>' : '<span class="t-sm">Ảnh thật dễ được nhờ hơn</span>'}</div>
+      <label class="lbl mt16" for="nm">Tên hiển thị</label><div class="field"><input id="nm" data-m="nm" data-r autocomplete="given-name" value="${esc(ui.nm)}"></div>
+      <label class="lbl mt16" for="mt">Câu nổi bật <span class="t-xs">(không bắt buộc)</span></label><div class="field"><input id="mt" data-m="mt" maxlength="60" placeholder="Vd: Có xe ba gác, tới trong 15 phút" value="${esc(ui.mt)}"></div>
+      <label class="lbl mt16" for="mi">Giới thiệu <span class="t-xs">(không bắt buộc)</span></label><div class="field ta"><textarea id="mi" data-m="mi" rows="3" placeholder="Bạn làm được gì, kinh nghiệm bao lâu…">${esc(ui.mi)}</textarea></div>
+      <p class="lbl mt16">Mạng xã hội <span class="t-xs">(hiện trên trang web của bạn)</span></p><div class="col gap8">${SOCS.map(([key, l, ph]) => `<label class="field"><span class="t-sm s" style="width:84px;flex-shrink:0;color:var(--ink)">${l}</span><input data-m="so_${key}" autocapitalize="off" autocomplete="off" placeholder="${ph}" value="${esc(ui['so_' + key])}"></label>`).join('')}</div></div>
+      <div class="foot"><button class="btn pri lg" data-a="saveMe" ${(ui.nm || '').trim().length >= 2 ? '' : 'disabled'}>Lưu</button></div>`;
+  };
   /* S04 Tên */
   SCR.name = () => `${top('', { fb: '/welcome' })}<div class="body pad"><h1 class="h-xl mt16">Mọi người sẽ gọi bạn là gì?</h1><p class="t-sm mt8">Tên hiện trên hồ sơ và trong trò chuyện. Đổi được sau trong Cá nhân.</p>
-      <div class="col" style="align-items:center;margin-top:28px;gap:10px"><button data-a="soon" data-v="Thêm ảnh đại diện" style="position:relative;width:104px;height:104px;border-radius:999px;background:var(--vio);border:none">${ui.nm ? `<span style="font-size:40px;font-weight:700">${esc(lastWord(ui.nm).charAt(0).toUpperCase())}</span>` : ''}<span style="position:absolute;right:0;bottom:0;width:36px;height:36px;border-radius:99px;background:var(--ink);display:flex;align-items:center;justify-content:center;border:3px solid var(--bg)">${ic('camera', 16, { stroke: '#C8F43C' })}</span></button><span class="t-sm">Thêm ảnh (không bắt buộc)</span></div>
+      <div class="col" style="align-items:center;margin-top:28px;gap:10px">${avatarPick()}<span class="t-sm">Thêm ảnh (không bắt buộc)</span></div>
       <label class="lbl mt24" for="nm">Tên hiển thị</label><div class="field"><input id="nm" data-m="nm" data-r autocomplete="given-name" placeholder="Ví dụ: Minh" value="${esc(ui.nm || '')}" data-enter="finishName"></div></div>
       <div class="foot"><button class="btn pri lg" data-a="finishName" ${(ui.nm || '').trim().length >= 2 ? '' : 'disabled'}>Bắt đầu</button></div>`;
   SCR.name.focus = '#nm';
@@ -512,7 +547,7 @@
     const items = nguoi
       ? ['dondep', 'khieng', 'muaho', 'thucung', 'nauan', 'chupanh', 'diennuoc', 'giaoho'].map(sid => { const x = svcSummary(sid); return `<button class="tile" data-a="pickService" data-v="${sid}" style="width:100%;border-radius:20px;padding-right:10px">${svcIco(sid, 40)}<span class="col grow" style="min-width:0"><span class="t1 ell">${esc(CAT[sid].name)}</span><span class="t2 ell">${x.n ? x.n + ' người · ' + k(x.min) : 'chưa có người'}</span></span></button>`; })
       : D.jobs.filter(j => !isBlocked(j.by)).map(j => `<button class="tile" data-go="/job/${j.id}" style="width:100%;border-radius:20px;padding-right:10px">${svcIco(j.s, 40)}<span class="col grow" style="min-width:0"><span class="t1 ell">${esc(CAT[j.s].name)}</span><span class="t2 ell">${k(j.price)} · ${j.online ? 'online' : km(j.dist)}</span></span></button>`);
-    return `${top('', { right: `<button class="ib" data-a="soon" data-v="Lịch sử tìm kiếm" aria-label="Lịch sử">${ic('history')}</button>` })}
+    return `${top('', { right: `<button class="ib" data-a="openSheetBtn" data-v="hist" aria-label="Lịch sử">${ic('history')}</button>` })}
       <div class="body pad" style="padding-top:20px"><p class="t-sm s" style="margin:0 0 10px">${nguoi ? 'Mọi người hay nhờ' : 'Việc quanh bạn'}</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${items.join('')}</div></div>
       <div class="pad" style="padding-bottom:calc(var(--sb) + 14px)"><div style="margin-bottom:10px;padding:10px 14px;border-radius:14px;background:var(--ink);color:#fff;font-size:12px;line-height:1.45">${nguoi ? 'Đang tìm <b>người làm</b>. Bấm nút bên trái để chuyển sang tìm việc.' : 'Đang tìm <b>việc để nhận</b>. Bấm nút bên trái để chuyển sang tìm người.'}</div>${searchComposer()}</div>`;
   };
@@ -540,7 +575,7 @@
     }
     const whens = ['Ngay bây giờ', 'Tối nay', 'Cuối tuần', 'Chọn giờ…'];
     const wsel = ctx.when || 'Ngay bây giờ';
-    return `${top('', { fb: '/search', right: `<button class="ib" data-a="soon" data-v="Lịch sử tìm kiếm" aria-label="Lịch sử">${ic('history')}</button>` })}
+    return `${top('', { fb: '/search', right: `<button class="ib" data-a="openSheetBtn" data-v="hist" aria-label="Lịch sử">${ic('history')}</button>` })}
       <div class="body pad" style="padding-top:12px;padding-bottom:16px"><div class="bub out" style="margin-left:auto;width:fit-content">${esc(q)}</div>
       <div class="row mt16" style="gap:8px"><span class="dot"></span><span class="pill vio">Đang tìm: ${nguoi ? 'Người làm' : 'Việc để nhận'}</span><span class="pill">${c.icon} ${esc(c.name)}</span></div>${list}
       ${nguoi && providers(sid).length ? `<p class="t-sm s mt20" style="margin-bottom:8px">Bạn cần lúc nào?</p><div class="qr">${whens.map(w => `<button style="${w === wsel ? 'background:var(--ink);color:#fff;border-color:var(--ink)' : ''}" data-a="setWhen" data-v="${w}">${w}</button>`).join('')}</div>` : ''}</div>
@@ -578,9 +613,9 @@
       ${[...p.services].sort((a, b) => (a.s === sid ? -1 : 0) - (b.s === sid ? -1 : 0)).map((sv, i) => `<button class="svc${sv.s === sid ? ' hit' : ''}" data-a="setPfSvc" data-v="${sv.s}" style="width:${sv.s === sid ? 'calc(100% - 16px)' : '100%'};background:${sv.s === sid ? '#F6FCE3' : 'transparent'};border-left:none;border-right:none;border-bottom:none;text-align:left;${i === 0 && sv.s !== sid ? 'border-top:none' : ''}">${sv.s === sid ? '<span class="tag">Bạn đang tìm</span>' : ''}${svcIco(sv.s, 40)}<span class="col grow" style="min-width:0"><b style="font-size:16px">${esc(CAT[sv.s].name)}</b>${sv.note ? `<span class="t-xs">${esc(sv.note)}</span>` : ''}</span><span class="col" style="align-items:flex-end">${sv.prices.map((x, j) => `<span style="font-size:${j ? 12 : 14}px;font-weight:${j ? 500 : 700};color:${j ? 'var(--mut)' : 'var(--ink)'};white-space:nowrap">${vnd(x[0])}<span style="font-weight:500;color:var(--mut)"> / ${esc(x[1])}</span></span>`).join('')}</span></button>`).join('')}</div>` : '';
     const revs = `<div class="card mt12" style="padding:16px"><div class="row"><b style="font-size:16px" class="grow">Đánh giá</b><span class="row t-sm" style="gap:4px;color:var(--ink)">${starIc(14)}<b>${star(p.star)}</b> · ${p.reviews}</span></div>${D.reviews.map(rv => `<div class="mt16"><div class="row" style="gap:8px"><span class="av" style="width:28px;height:28px;background:var(--soft);font-size:12px">${esc(lastWord(rv.by).charAt(0))}</span><b style="font-size:14px" class="grow">${esc(rv.by)}</b><span class="t-xs">${esc(rv.when)}</span></div><div class="row mt8" style="gap:2px">${Array.from({ length: 5 }, (_, i) => starIc(12, i < rv.star ? '#121212' : '#D4D2CA')).join('')}<span class="t-xs" style="margin-left:6px">${esc(CAT[rv.s].name)}</span></div><p style="font-size:14px;line-height:1.5;margin:6px 0 0">${esc(rv.text)}</p></div>`).join('')}</div>`;
     const chosen = ui.pfSvc || sid || (p.services && p.services[0].s);
-    const sticky = p.hirer ? '' : `<div class="sticky"><div class="card row" style="padding:0 6px 0 14px;height:48px;margin-bottom:8px;border-radius:999px;gap:8px"><span class="emo">${CAT[chosen].icon}</span><span class="grow ell" style="font-size:14px;font-weight:600">${esc(CAT[chosen].name)} · ${esc(ctx.when || 'Ngay bây giờ')}</span><button class="link" data-a="openSheetBtn" data-v="pfEdit" style="padding:0 10px">Sửa</button></div><button class="btn lime lg" data-a="request" data-v="${pid}|${chosen}" style="justify-content:space-between;padding:0 22px">Nhờ ${esc(p.name)} ngay ${ic('arrow')}</button></div>`;
+    const sticky = isBlocked(pid) ? `<div class="sticky"><button class="btn out lg" style="background:#fff" data-a="unblock" data-v="${pid}">Bạn đã chặn người này · Bỏ chặn</button></div>` : p.hirer ? '' : `<div class="sticky"><div class="card row" style="padding:0 6px 0 14px;height:48px;margin-bottom:8px;border-radius:999px;gap:8px"><span class="emo">${CAT[chosen].icon}</span><span class="grow ell" style="font-size:14px;font-weight:600">${esc(CAT[chosen].name)} · ${esc(ctx.when || 'Ngay bây giờ')}</span><button class="link" data-a="openSheetBtn" data-v="pfEdit" style="padding:0 10px">Sửa</button></div><button class="btn lime lg" data-a="request" data-v="${pid}|${chosen}" style="justify-content:space-between;padding:0 22px">Nhờ ${esc(p.name)} ngay ${ic('arrow')}</button></div>`;
     return `${photo}<div class="body" style="position:relative;z-index:2"><div class="pf-sheet">${stats}${intro}${svcs}${revs}</div></div>
-      <div style="position:absolute;left:16px;right:16px;top:calc(var(--st) + 26px);display:flex;justify-content:space-between;z-index:4">${backBtn('/home')}<button class="ib" data-a="soon" data-v="Báo cáo, chặn, chia sẻ" aria-label="Thêm">${ic('more', 20, { fill: '#121212' })}</button></div>${sticky}`;
+      <div style="position:absolute;left:16px;right:16px;top:calc(var(--st) + 26px);display:flex;justify-content:space-between;z-index:4">${backBtn('/home')}<button class="ib" data-a="openMenu" data-v="${pid}" aria-label="Thêm">${ic('more', 20, { fill: '#121212' })}</button></div>${sticky}`;
   };
 
   /* Chi tiết việc người khác đăng (S22) */
@@ -588,7 +623,7 @@
     const j = D.jobs.find(x => x.id === r.id); if (!j) return SCR.home(r);
     const p = person(j.by); const ap = S.convos.find(c => c.jobId === j.id);
     const row = (icon, l, v, sub) => `<div class="row" style="align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid var(--line)"><span class="ico" style="width:36px;height:36px;border-radius:10px">${ic(icon, 18)}</span><span class="col"><span class="t-xs">${l}</span><b style="font-size:14px;line-height:1.45">${v}</b>${sub ? `<span class="t-xs">${sub}</span>` : ''}</span></div>`;
-    return `${top('', { fb: '/home', right: `<button class="ib" data-a="soon" data-v="Chia sẻ việc" aria-label="Chia sẻ">${ic('share')}</button>` })}
+    return `${top('', { fb: '/home', right: `<button class="ib" data-a="shareJ" data-v="${j.id}" aria-label="Chia sẻ">${ic('share')}</button>` })}
       <div class="body pad" style="padding-top:16px;padding-bottom:16px"><div class="row" style="gap:14px;align-items:flex-start">${svcIco(j.s, 64, true)}<div class="col gap4"><h1 class="h-lg">${esc(j.title)}</h1><span class="row t-sm" style="gap:6px;color:var(--ink)">${j.urgent ? ic('bolt', 16, { fill: '#FFB938', stroke: '#FFB938' }) + '<b>Cần ngay</b> · ' : ''}đăng ${esc(j.posted)}</span></div></div>
       <div class="card mt16" style="padding:16px"><span style="font-size:28px;font-weight:700">${vnd(j.price)}</span><span class="t-sm"> / ${esc(j.unit)}</span></div>
       <div class="card mt12" style="padding:0 16px">${row('clock', 'Khi nào', esc(j.when)).replace('border-top:1px solid var(--line)', '')}${row('pin', 'Ở đâu', esc(j.place) + (j.online ? '' : ', ' + km(j.dist) + ' cách bạn'), j.online ? '' : 'Địa chỉ đầy đủ hiện khi bạn được chọn')}${row('note', 'Mô tả', esc(j.desc))}</div>
@@ -612,13 +647,14 @@
   };
 
   /* Đăng việc nhanh */
+  const POST_EX = { khieng: 'khiêng tủ xuống tầng 1', dondep: 'dọn căn hộ 2 phòng ngủ', muaho: 'mua 2 ly cà phê và bánh mì', giaoho: 'giao tài liệu trong quận', diennuoc: 'sửa vòi nước bị rỉ', trongbe: 'trông bé 5 tuổi buổi tối' };
   function postPresets(sid) {
     const step = isUS() ? 25000 : 10000; const r = (v) => Math.max(step, Math.ceil(v / step - 0.001) * step);
     const sm = sid ? svcSummary(sid) : null; const b = sm && sm.min ? r(sm.min) : 100000;
     return [...new Set([b, r(b * 1.5), r(b * 2)])];
   }
   SCR.post = (r) => {
-    if (ui.ps === undefined) { ui.ps = r.q.s || ''; ui.pw = 'Ngay bây giờ'; ui.pr = 'Trong 3 km'; if (ui.ps && !ui.price) ui.price = postPresets(ui.ps)[0]; }
+    if (ui.ps === undefined) { ui.ps = r.q.s || ''; ui.pw = 'Ngay bây giờ'; ui.pr = isUS() ? 'Trong 3 mi' : 'Trong 3 km'; if (ui.ps && !ui.price) ui.price = postPresets(ui.ps)[0]; }
     if (ui.price && ui.pother === undefined) ui.pother = !postPresets(ui.ps).includes(ui.price);
     const top6 = ['khieng', 'dondep', 'muaho', 'giaoho', 'diennuoc', 'trongbe'];
     if (ui.ps && !top6.includes(ui.ps)) top6.unshift(ui.ps);
@@ -630,62 +666,26 @@
       <div class="row" style="padding:10px 20px 0"><div class="col grow"><h1 class="h-lg">Đăng việc</h1><span class="t-sm">Người ở gần sẽ thấy ngay và bấm Để tôi.</span></div><button class="ib" data-back="/home" aria-label="Đóng">${ic('x')}</button></div>
       <div class="body pad" style="padding-top:16px;padding-bottom:12px">
       <span class="lbl">Loại việc</span><div class="row" style="flex-wrap:wrap;gap:8px">${top6.map(s => `<button class="chip${ui.ps === s ? ' on' : ''}" data-a="postSvc" data-v="${s}"><span class="emo">${CAT[s].icon}</span>${esc(CAT[s].name)}</button>`).join('')}<button class="chip" style="border:1.5px dashed var(--ink)" data-a="openCatalog" data-v="postSvc">Khác…</button></div>
-      <label class="lbl mt20" for="pt">Việc cụ thể <span class="t-xs">(không bắt buộc)</span></label><div class="field"><input id="pt" data-m="pt" placeholder="${ui.ps ? 'Vd: ' + esc(CAT[ui.ps].name.toLowerCase()) + ' 2 phòng' : 'Vd: khiêng tủ xuống tầng 1'}" value="${esc(ui.pt || '')}"></div>
+      <label class="lbl mt20" for="pt">Việc cụ thể <span class="t-xs">(không bắt buộc)</span></label><div class="field"><input id="pt" data-m="pt" placeholder="${ui.ps ? 'Vd: ' + esc(POST_EX[ui.ps] || CAT[ui.ps].name.toLowerCase()) : 'Vd: khiêng tủ xuống tầng 1'}" value="${esc(ui.pt || '')}"></div>
       <span class="lbl mt20">Khi nào</span><div class="row" style="flex-wrap:wrap;gap:8px">${chips(['Ngay bây giờ', 'Tối nay', 'Ngày mai'], 'pw', 'postWhen')}</div>
       <span class="lbl mt20">Bao nhiêu tiền</span><div class="row" style="flex-wrap:wrap;gap:8px">${pp.map((v, i) => `<button class="chip${!ui.pother && ui.price === v ? ' on' : ''}" data-a="postAmt" data-v="${v}">${k(v)}${i === 0 && ui.ps && svcSummary(ui.ps).n ? '<span class="t-xs" style="margin-left:6px;color:inherit;opacity:.7">giá chung</span>' : ''}</button>`).join('')}<button class="chip${ui.pother ? ' on' : ''}" style="${ui.pother ? '' : 'border:1.5px dashed var(--ink)'}" data-a="postAmt" data-v="other">Khác…</button></div>
       ${ui.pother ? `<div class="field mt8"><input id="pp" inputmode="numeric" data-money="price" data-r placeholder="${isUS() ? 'Vd: 30' : 'Vd: 150.000'}" value="${ui.price ? toDisp(ui.price).toLocaleString(loc()) : ''}"><span class="t-sm s">${csym()}</span></div>` : ''}
       ${ui.ps ? `<p class="t-xs" style="margin:6px 0 0">Người quanh đây thường lấy ${svcSummary(ui.ps).n ? 'từ ' + vnd(svcSummary(ui.ps).min) : 'khoảng 100.000đ'} cho việc này.</p>` : ''}
-      <span class="lbl mt20">Ở đâu</span><div class="field">${ic('pin', 18)}<input data-m="pa" value="${esc(ui.pa || 'Vị trí hiện tại · ' + AREA)}"></div>
-      <div class="row mt8" style="flex-wrap:wrap;gap:8px">${chips(['Trong 1 km', 'Trong 3 km', 'Trong 5 km'], 'pr', 'postRad')}</div>
+      <span class="lbl mt20">Ở đâu</span><div class="field">${ic('pin', 18)}<input data-m="pa" value="${esc(ui.pa !== undefined ? ui.pa : (isEN() ? 'Current location · ' : 'Vị trí hiện tại · ') + AREA)}"></div>
+      <div class="row mt8" style="flex-wrap:wrap;gap:8px">${chips([1, 3, 5].map(x => `Trong ${x} ${isUS() ? 'mi' : 'km'}`), 'pr', 'postRad')}</div>
       <label class="lbl mt20" for="pd">Mô tả thêm <span class="t-xs">(không bắt buộc)</span></label><div class="field ta"><textarea id="pd" data-m="pd" rows="3" placeholder="Tầng mấy, có thang máy không, cần mang gì…">${esc(ui.pd || '')}</textarea></div>
       <label class="chk mt12"><input type="checkbox" data-m="pv" ${ui.pv ? 'checked' : ''}> Chỉ nhận người đã xác minh</label></div>
       <div class="foot" style="padding-top:8px"><button class="btn pri lg" data-a="postJob" ${ok ? '' : 'disabled'}>${ok ? 'Đăng việc · ' + k(ui.price) : 'Chọn loại việc và giá'}</button></div></div>`;
   };
 
 
-  /* Đăng việc bằng chat với Tí — phong cách "Rewind" */
-  const TC_SVC = ['khieng', 'dondep', 'muaho', 'giaoho', 'diennuoc', 'trongbe'];
-  const WHEN_L = (w) => !isEN() ? w : ({ 'Ngay bây giờ': 'Right now', 'Tối nay': 'Tonight', 'Ngày mai': 'Tomorrow' }[w] || w);
-  SCR.tichat = () => {
-    const t = ui.tc || (ui.tc = { step: 0 });
-    const L = (v, e) => isEN() ? e : v; const NM = (id) => isEN() ? xlate(CAT[id].name) : CAT[id].name;
-    const cat = t.svc ? CAT[t.svc] : null; const sum = t.svc ? svcSummary(t.svc) : null;
-    const base = sum && sum.min ? Math.round(sum.min / 10000) * 10000 || sum.min : 100000;
-    const ti = (x, last) => `<p class="tc-ti${last ? ' tc-in' : ''}">${x}</p>`;
-    const me = (x) => `<div class="tc-me"><span>${esc(x)}</span></div>`;
-    const out = [];
-    out.push(ti(L('Ơ, tới rồi hả. Tí đợi nãy giờ 👀', 'Oh, you made it. Tí has been waiting 👀')));
-    out.push(ti(L('Kể Tí nghe, hôm nay bạn cần nhờ gì nào?', 'So tell Tí, what do you need help with today?'), t.step === 0));
-    if (t.step >= 1) {
-      out.push(me(NM(t.svc)));
-      out.push(ti(L(`Rồi, ${esc(NM(t.svc).toLowerCase())}. Quanh bạn đang có <b>${sum.n || 0} người</b> rảnh làm việc này.`, `Got it, ${esc(NM(t.svc).toLowerCase())}. <b>${sum.n || 0} people</b> near you are free for this.`)));
-      out.push(`<div class="tc-card tc-red tc-in"><span class="tc-emo">${cat.icon}</span><span class="tc-k">${L('Người quanh đây thường lấy', 'People nearby usually charge')}</span><span class="tc-big">${k(base)}</span><span class="tc-k">${L('cho một lần ', 'per job of ')}${esc(NM(t.svc).toLowerCase())}</span></div>`);
-      out.push(ti(L('Cần lúc nào?', 'When do you need it?'), t.step === 1));
-    }
-    if (t.step >= 2) { out.push(me(WHEN_L(t.when))); out.push(ti(t.when === 'Ngay bây giờ' ? L('Gấp ha, Tí hiểu rồi 🏃 Vậy trả bao nhiêu?', "Urgent, got it 🏃 So how much will you pay?") : L('Ok, có thời gian chuẩn bị. Vậy trả bao nhiêu?', "Ok, there's time to get ready. So how much will you pay?"), t.step === 2)); }
-    if (t.step >= 3) {
-      out.push(me(k(t.price)));
-      out.push(ti(L('Chốt nè. Việc của bạn gói gọn thế này:', "Here it is. Your job in a nutshell:")));
-      out.push(`<div class="tc-card tc-teal tc-in"><span class="tc-k">${esc(WHEN_L(t.when))} · ${esc(AREA)}</span><span class="tc-big" style="font-size:30px;line-height:1.15">${cat.icon} ${esc(NM(t.svc))}</span><span class="tc-big">${k(t.price)}</span><span class="tc-k">${L(`Báo cho ${sum.n || 0} người trong 3 km`, `Alerts ${sum.n || 0} people within ${isUS() ? '2 mi' : '3 km'}`)}</span></div>`);
-    }
-    let panel = '';
-    const row = (ico, label, act, v) => `<button class="tc-row" data-a="${act}" data-v="${v}"><span class="tc-ri">${ico}</span><span class="grow">${label}</span>${ic('arrow', 22)}</button>`;
-    if (t.step === 0) panel = `<span class="tc-pl">${L('Chọn việc', 'Pick a job')}</span>${TC_SVC.map(id => row(`<span class="emo">${CAT[id].icon}</span>`, esc(NM(id)), 'tcSvc', id)).join('')}`;
-    if (t.step === 1) panel = `<span class="tc-pl">${L('Khi nào', 'When')}</span>${[['⚡', 'Ngay bây giờ'], ['🌙', 'Tối nay'], ['📅', 'Ngày mai']].map(([e, w]) => row(`<span class="emo">${e}</span>`, WHEN_L(w), 'tcWhen', w)).join('')}`;
-    if (t.step === 2) panel = `<span class="tc-pl">${L('Trả bao nhiêu', 'How much')}</span>${row('<span class="emo">👌</span>', L('Theo giá chung · ', 'Usual price · ') + k(base), 'tcPrice', base)}${row('<span class="emo">🚀</span>', L('Trả thêm cho nhanh · ', 'A bit more, faster · ') + k(Math.round(base * 1.3 / 10000) * 10000), 'tcPrice', Math.round(base * 1.3 / 10000) * 10000)}`;
-    if (t.step === 3) panel = `<span class="tc-pl">${L('Đăng luôn nhé?', 'Post it now?')}</span><div class="row" style="gap:10px;padding:6px 0 4px"><button class="tc-send" data-a="tcPost">${L('Đăng việc', 'Post job')} ${ic('arrow', 20)}</button><button class="tc-ghost" data-a="tcRestart">${L('Làm lại', 'Start over')}</button></div>`;
-    return `<div class="tc" data-u="1"><div class="tc-hd"><span class="tc-logo">${ic('check', 16)}</span><b class="grow">Nhờ Tí</b><button class="ib" data-back="/home" aria-label="Đóng">${ic('x')}</button></div>
-      <div class="tc-body" id="tcb">${out.join('')}<div style="height:8px"></div></div>
-      <div class="tc-panel">${panel}</div></div>`;
-  };
-
   /* Hoạt động */
   SCR.activity = () => {
-    const role = ui.role || 'all';
     const now = Date.now();
     const items = S.convos.filter(c => !isBlocked(c.pid)).map(c => ({ c, s: status(c), t: c.t, A: c.role === 'A', dl: c.deadline || 0 }))
       .concat(S.myJobs.filter(j => j.st === 'open' || j.st === 'expired').map(j => ({ j, A: true, t: j.t, dl: j.deadline || 0, s: j.st === 'expired' ? { grp: 'done', act: '' } : { grp: j.applicants.length ? 'need' : 'wait', act: j.applicants.length ? 'Chọn người' : '' } })))
-      .filter(x => role === 'all' || (role === 'A') === x.A);
+      .filter(x => ui.as === undefined || !norm(ui.as).trim() || norm([x.j ? x.j.title : x.c.title, CAT[x.j ? x.j.s : x.c.s].name, x.c ? person(x.c.pid).name : ''].join(' ') + ' ' + xlate(CAT[x.j ? x.j.s : x.c.s].name)).includes(norm(ui.as).trim()));
+    const seeking = ui.as !== undefined;
     const need = items.filter(x => x.s.grp === 'need').sort((a, b) => ((a.dl > now ? a.dl : 9e15) - (b.dl > now ? b.dl : 9e15)) || b.t - a.t);
     const live = items.filter(x => x.s.grp === 'wait' || x.s.grp === 'doing').sort((a, b) => b.t - a.t);
     const done = items.filter(x => x.s.grp === 'done').sort((a, b) => b.t - a.t);
@@ -711,19 +711,11 @@
       if (c.st === 'billSent' && (c.nr || c.disputed)) return x.s.grp === 'need' ? x.s.act : '';
       return x.A ? { declined: 'Tìm khác', proposed: 'Chốt đơn', reported: 'Trả tiền', paid: 'Đánh giá' }[c.st] : { incoming: 'Trả lời', accepted: 'Chốt đơn', billSent: 'Nhận tiền', paid: 'Đánh giá' }[c.st];
     };
-    const cd = x => x.dl > now && x.s.grp !== 'done' && (!x.c || ['sent', 'incoming', 'proposed', 'applied'].includes(x.c.st)) ? ` · <span class="row" style="display:inline-flex;gap:3px;vertical-align:-2px">${ic('clock', 12)}<span data-cd="${x.dl}" data-short></span></span>` : '';
-    const row = (x, i, kind) => {
-      const faded = kind === 'done';
-      const b = kind === 'need' ? btn(x) : '';
-      return `<div class="row" data-go="${go(x)}" style="gap:14px;padding:12px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--line);' : ''}${faded ? 'opacity:.55;' : ''}">${icon(x.j ? x.j.s : x.c.s, x.A, 40)}<span class="col grow" style="min-width:0;gap:2px"><b class="ell" style="font-size:15px">${title(x)}</b><span class="t-xs ell">${name(x)} · ${kind === 'need' ? price(x) : short(x)}${cd(x)}</span></span>${b ? (x.j ? `<span class="btn sm lime auto" style="height:36px;padding:0 14px">${b}</span>` : `<button class="btn sm lime auto" style="height:36px;padding:0 14px" data-a="quick" data-v="${x.c.id}">${b}</button>`) : `<span class="s" style="font-size:14px">${price(x)}</span>`}</div>`;
-    };
     const head = (t, n, extra) => `<div class="row" style="margin:22px 4px 10px;gap:8px"><b style="font-size:18px">${t}</b>${n ? `<span class="t-sm s">${n}</span>` : ''}<span class="grow"></span>${extra || ''}</div>`;
-    const seg = [['all', 'Tất cả'], ['A', 'Tôi nhờ'], ['B', 'Tôi làm']];
     let body = '';
-    const V = (cur && cur.q.v) || S.actV || 'e';
     const sid = x => x.j ? x.j.s : x.c.s;
-    // Kiểu E: theo dõi trực tiếp – việc gấp nhất to ở trên, tiền +/− thay cho nhãn vai trò, vòng đếm ngược quanh biểu tượng
-    if (V === 'e' && items.length) {
+    // Theo dõi trực tiếp – việc gấp nhất to ở trên, tiền +/− thay cho nhãn vai trò, vòng đếm ngược quanh biểu tượng
+    if (items.length) {
       const day = 86400000; const t0 = new Date(); t0.setHours(0, 0, 0, 0);
       const amt = x => x.j ? x.j.price : total(x.c);
       const money = (x, size, faded) => `<b style="font-size:${size || 15}px;white-space:nowrap;color:${faded ? 'var(--mut)' : x.A ? 'var(--ink)' : '#4E7000'}">${x.A ? '−' : '+'}${k(amt(x))}</b>`;
@@ -757,43 +749,17 @@
       const wk = items.filter(x => x.c && x.c.st === 'paid' && x.t > now - 7 * day);
       const earn = wk.filter(x => !x.A).reduce((a, x) => a + amt(x), 0), spend = wk.filter(x => x.A).reduce((a, x) => a + amt(x), 0);
       const grp = (arr) => { const g = {}; arr.forEach(x => { const l = x.t >= t0 ? 'Hôm nay' : x.t >= t0 - day ? 'Hôm qua' : 'Trước đó'; (g[l] = g[l] || []).push(x); }); return g; };
+      if (seeking) { const all = need.concat(live, done); body = `<p class="t-sm s" style="margin:14px 4px 10px">${all.length} việc</p><div class="card" style="overflow:hidden">${all.map((x, i) => row(x, i, x.s.grp === 'need' ? 'need' : x.s.grp === 'done' ? 'done' : 'live')).join('')}</div>`; } else {
       body = heroHtml;
       if (rest.length) body += head('Cũng cần bạn', rest.length) + `<div class="card" style="overflow:hidden">${rest.map((x, i) => row(x, i, 'need')).join('')}</div>`;
       if (waiting.length) body += head('Đang chờ người khác', waiting.length) + `<div class="card" style="overflow:hidden">${waiting.map((x, i) => row(x, i, 'live')).join('')}</div>`;
       if (done.length) { body += head('Lịch sử', '', `<button class="link" data-a="toggleDone">${ui.showDone ? 'Ẩn' : 'Xem'}</button>`); if (ui.showDone) { const g = grp(done); body += Object.keys(g).map(l => `<p class="t-xs s" style="margin:4px 4px 6px">${l}</p><div class="card" style="overflow:hidden;margin-bottom:10px">${g[l].map((x, i) => row(x, i, 'done')).join('')}</div>`).join(''); } }
       body = `<div class="row" data-go="/income" style="gap:8px;margin-top:12px;cursor:pointer"><span class="pill" style="background:#EEF8D6;color:#4E7000;height:32px;padding:0 12px;font-size:13px">7 ngày · kiếm +${k(earn)}</span><span class="pill" style="height:32px;padding:0 12px;font-size:13px">chi −${k(spend)}</span>${ic('chevR', 16)}</div>` + body;
+      }
     }
-    else // Kiểu C: một danh sách, trạng thái là một nhãn màu ngắn, không có nút
-    if (V === 'c' && items.length) {
-      const all = need.concat(live);
-      const tag = x => {
-        const g = x.s.grp; const b2 = btn(x);
-        const st = g === 'need' ? (b2 || short(x)) : short(x);
-        const bg = g === 'need' ? 'var(--lime)' : g === 'doing' ? 'var(--vio)' : g === 'done' ? 'transparent' : 'var(--soft)';
-        return `<span style="flex-shrink:0;height:28px;padding:0 10px;border-radius:999px;background:${bg};font-size:12px;font-weight:700;display:flex;align-items:center;white-space:nowrap;${g === 'done' ? 'color:var(--mut);font-weight:600' : ''}">${st}</span>`;
-      };
-      const r2 = (x, i) => `<div class="row" data-go="${go(x)}" style="gap:12px;padding:12px 2px;cursor:pointer;${i ? 'border-top:1px solid var(--line);' : ''}${x.s.grp === 'done' ? 'opacity:.55;' : ''}">${icon(sid(x), x.A, 44)}<span class="col grow" style="min-width:0;gap:3px"><b class="ell" style="font-size:16px">${title(x)}</b><span class="t-xs ell">${name(x)} · ${price(x)}${cd(x)}</span></span>${tag(x)}</div>`;
-      body = `<div class="col" style="margin-top:8px">${all.map(r2).join('')}</div>` + (done.length ? `<button class="row link" data-a="toggleDone" style="margin:14px 2px 6px;gap:6px;text-decoration:none;color:var(--mut)">${ic(ui.showDone ? 'chevU' : 'chevD', 16)} ${done.length} việc đã xong</button>${ui.showDone ? done.map((x, i) => r2(x, i)).join('') : ''}` : '');
-    }
-    // Kiểu D: thanh tiến độ 4 bước thay cho chữ trạng thái
-    else if (V === 'd' && items.length) {
-      const step = x => { if (x.j) return 0; const st = x.c.st; return ({ proposed: 1, working: 2, reported: 3, billSent: 3, paid: 4 })[st] || 0; };
-      const bad = x => x.c && ['declined', 'declinedMe', 'cancelled', 'notChosen', 'expired'].includes(x.c.st);
-      const bar = x => { const n = step(x); return `<span class="row" style="gap:3px;flex-shrink:0">${[1, 2, 3, 4].map(i => `<span style="width:16px;height:5px;border-radius:9px;background:${bad(x) ? '#D4D2CA' : i <= n ? 'var(--ink)' : i === n + 1 && x.s.grp !== 'done' ? 'var(--lime)' : 'var(--line)'}"></span>`).join('')}</span>`; };
-      const r3 = (x, i, kind) => { const b2 = kind === 'need' ? btn(x) : ''; return `<div class="row" data-go="${go(x)}" style="gap:12px;padding:12px 14px;cursor:pointer;${i ? 'border-top:1px solid var(--line);' : ''}${kind === 'done' ? 'opacity:.55;' : ''}">${icon(sid(x), x.A, 40)}<span class="col grow" style="min-width:0;gap:5px"><span class="row" style="gap:8px"><b class="ell grow" style="font-size:15px">${title(x)}</b>${b2 ? '' : `<b style="font-size:14px">${price(x)}</b>`}</span><span class="row t-xs" style="gap:8px;min-width:0">${bar(x)}<span class="ell">${short(x)}${cd(x)}</span></span></span>${b2 ? (x.j ? `<span class="btn sm lime auto" style="height:36px;padding:0 14px">${b2}</span>` : `<button class="btn sm lime auto" style="height:36px;padding:0 14px" data-a="quick" data-v="${x.c.id}">${b2}</button>`) : ''}</div>`; };
-      if (need.length) body += `<div class="row" style="margin:16px 4px 10px;gap:8px"><b style="font-size:18px">Cần bạn</b><span class="pill lime" style="height:22px">${need.length}</span></div><div class="card" style="overflow:hidden">${need.map((x, i) => r3(x, i, 'need')).join('')}</div>`;
-      if (live.length) body += head('Đang diễn ra', live.length) + `<div class="card" style="overflow:hidden">${live.map((x, i) => r3(x, i, 'live')).join('')}</div>`;
-      if (done.length) body += head('Đã xong', done.length, `<button class="link" data-a="toggleDone">${ui.showDone ? 'Ẩn' : 'Xem'}</button>`) + (ui.showDone ? `<div class="card" style="overflow:hidden">${done.map((x, i) => r3(x, i, 'done')).join('')}</div>` : '');
-      body += `<div class="row t-xs" style="gap:6px;margin:14px 4px 0;flex-wrap:wrap">${[1, 2, 3, 4].map(i => `<span style="width:16px;height:5px;border-radius:9px;background:var(--ink)"></span>`).slice(0, 0).join('')}4 vạch: Nhờ → Chốt đơn → Làm → Trả tiền</div>`;
-    } else {
-    if (need.length) body += `<div class="row" style="margin:16px 4px 10px;gap:8px"><b style="font-size:18px">Cần bạn</b><span class="pill lime" style="height:22px">${need.length}</span></div><div class="card" style="overflow:hidden;border:1.5px solid var(--lime)">${need.map((x, i) => row(x, i, 'need')).join('')}</div>`;
-    if (live.length) body += head('Đang diễn ra', live.length) + `<div class="card" style="overflow:hidden">${live.map((x, i) => row(x, i, 'live')).join('')}</div>`;
-    if (done.length) body += head('Đã xong', done.length, `<button class="link" data-a="toggleDone">${ui.showDone ? 'Ẩn' : 'Xem'}</button>`) + (ui.showDone ? `<div class="card" style="overflow:hidden">${done.map((x, i) => row(x, i, 'done')).join('')}</div>` : '');
-    }
-    if (!items.length) body = `<div class="empty">${ic('clip', 40)}<b>Chưa có gì ở đây</b><span class="t-sm">${role === 'B' ? 'Việc bạn nhận làm sẽ hiện ở đây.' : role === 'A' ? 'Việc bạn nhờ người khác sẽ hiện ở đây.' : 'Việc bạn nhờ và việc bạn nhận sẽ hiện ở đây.'}</span></div>`;
-    else if (!need.length) body = `<div class="row" style="margin-top:16px;gap:10px;padding:12px 14px;border-radius:16px;background:#F6FCE3"><span class="dot"></span><span style="font-size:14px;font-weight:600">Không có gì cần bạn lúc này</span></div>` + body;
-    return `<div class="top" style="padding-top:calc(var(--st) + 16px)"><h1 class="h-xl grow">Hoạt động</h1><button class="ib" data-a="soon" data-v="Tìm trong hoạt động" aria-label="Tìm">${ic('search')}</button></div>
-      ${V === 'e' ? '' : `<div class="pad" style="padding-top:14px;flex-shrink:0"><div class="seg">${seg.map(([id, l]) => `<button class="${role === id ? 'on' : ''}" data-a="setRole" data-v="${id}">${id === 'A' ? ic('person', 14, { fill: 'currentColor', style: 'vertical-align:-2px;margin-right:6px' }) : id === 'B' ? ic('bag', 14, { style: 'vertical-align:-2px;margin-right:6px' }) : ''}${l}</button>`).join('')}</div></div>`}
+    if (!items.length) body = `<div class="empty">${ic('clip', 40)}<b>${seeking ? 'Không tìm thấy việc nào' : 'Chưa có gì ở đây'}</b><span class="t-sm">${seeking ? 'Thử tên người hoặc tên việc khác.' : 'Việc bạn nhờ và việc bạn nhận sẽ hiện ở đây.'}</span></div>`;
+    else if (!need.length && !seeking) body = `<div class="row" style="margin-top:16px;gap:10px;padding:12px 14px;border-radius:16px;background:#F6FCE3"><span class="dot"></span><span style="font-size:14px;font-weight:600">Không có gì cần bạn lúc này</span></div>` + body;
+    return `<div class="top" style="padding-top:calc(var(--st) + 16px)">${seeking ? `<div class="field grow" style="height:48px;margin:0">${ic('search', 18)}<input id="as" data-m="as" data-r autocomplete="off" enterkeyhint="search" placeholder="Tên người hoặc tên việc" value="${esc(ui.as)}"></div>` : '<h1 class="h-xl grow">Hoạt động</h1>'}<button class="ib" data-a="actSearch" aria-label="${seeking ? 'Đóng tìm' : 'Tìm'}">${ic(seeking ? 'x' : 'search')}</button></div>
       <div class="body pad" style="padding-bottom:16px">${body}</div>
       ${tabbar('activity')}`;
   };
@@ -813,9 +779,11 @@
       ${S2 ? `<div class="act"><div class="msg"><span class="dot ${S2.dot || ''}"></span><span class="grow">${S2.text}</span>${S2.cd ? `<span class="t-xs b" style="color:var(--ink)" data-cd="${S2.cd}"></span>` : ''}</div>${S2.btns && S2.btns.length ? `<div class="${S2.btns.length > 1 ? 'g2' : 'col'}">${S2.btns.map(b => `<button class="btn sm ${b[1]}" data-a="${b[2]}" data-v="${c.id}">${b[0]}</button>`).join('')}</div>` : ''}</div>` : ''}</div>`;
     const msgs = c.msgs.map((m, i) => msgHtml(c, m, i)).join('') + (typing[c.id] ? '<div class="typing"><i></i><i></i><i></i></div>' : '');
     const qrs = quickReplies(c);
-    return `${head}${pin}<div class="body"><div class="msgs">${msgs}</div></div>
+    const wb = willBlock(c.pid) ? `<div class="row" style="gap:10px;margin:8px 20px 0;padding:8px 8px 8px 14px;border-radius:14px;background:var(--soft)">${ic('clock', 16)}<span class="grow" style="font-size:13px;line-height:1.4">Sẽ chặn ${esc(n)} khi xong đơn này</span><button class="btn sm out auto" style="height:32px" data-a="cancelBlock" data-v="${c.pid}">Bỏ</button></div>` : '';
+    if (isBlocked(c.pid)) return `${head}${pin}<div class="body"><div class="msgs">${msgs}</div></div><div class="foot"><p class="t-sm center" style="margin:0">Bạn đã chặn ${esc(n)}. Hai bên không nhắn được cho nhau.</p><button class="btn out" data-a="unblock" data-v="${c.pid}">Bỏ chặn</button></div>`;
+    return `${head}${pin}${wb}<div class="body"><div class="msgs">${msgs}</div></div>
       <div class="pad" style="padding-top:6px;padding-bottom:calc(var(--sb) + 14px);display:flex;flex-direction:column;gap:10px">${qrs.length ? `<div class="qr">${qrs.map(q => `<button data-a="say" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
-      <div class="composer"><button class="plus" data-a="soon" data-v="Gửi ảnh" aria-label="Gửi ảnh">${ic('plus')}</button><input id="msg" data-m="msg" data-enter="send" enterkeyhint="send" autocomplete="off" placeholder="Nhắn cho ${esc(n)}…" value="${esc(ui.msg || '')}"><button class="send" data-a="send" aria-label="Gửi">${ic('arrow', 20, { stroke: '#C8F43C', sw: 2.5 })}</button></div></div>`;
+      <div class="composer"><button class="plus" data-a="sendPhoto" aria-label="Gửi ảnh">${ic('image')}</button><input id="msg" data-m="msg" data-enter="send" enterkeyhint="send" autocomplete="off" placeholder="Nhắn cho ${esc(n)}…" value="${esc(ui.msg || '')}"><button class="send" data-a="send" aria-label="Gửi">${ic('arrow', 20, { stroke: '#C8F43C', sw: 2.5 })}</button></div></div>`;
   };
   function pinAct(c) {
     const n = person(c.pid).name;
@@ -875,6 +843,7 @@
       const mine = m.f === 'me';
       return `<div class="col" style="align-self:${mine ? 'flex-end' : 'flex-start'};gap:4px"><div style="width:180px;height:210px;border-radius:16px;background:linear-gradient(160deg,#EDEBE4,#DCD9CF);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:1px solid var(--hair)">${ic('image', 32, { stroke: '#8A8880' })}<span class="t-xs center">Ảnh bill chuyển khoản<br><b style="color:var(--ink)">${vnd(total(c))}</b></span></div><span class="t-xs" style="text-align:${mine ? 'right' : 'left'}">${m.t}</span></div>`;
     }
+    if (m.k === 'photo') return m.src ? `<button data-a="viewPhoto" data-v="${c.id}|${i}" aria-label="Xem ảnh" style="align-self:${m.f === 'me' ? 'flex-end' : 'flex-start'};max-width:62%;padding:0;border:none;background:none"><img src="${m.src}" alt="Ảnh đã gửi" style="display:block;max-width:100%;max-height:260px;border-radius:18px"></button>` : `<div class="bub out">Ảnh cũ, bản demo không giữ lại</div>`;
     return `<div class="bub ${m.f === 'me' ? 'out' : 'in'}"${m.u ? ' data-u="1"' : ''}>${esc(m.x)}</div>`;
   }
   function chotCard(c, m, i) {
@@ -948,15 +917,16 @@
     const me = S.me;
     const li = (icon, label, right, act) => `<button class="li" ${act} style="width:100%;border-left:none;border-right:none;border-bottom:none;background:none;text-align:left">${ic(icon, 20)}<span class="grow">${label}</span>${right}</button>`;
     return `<div class="body pad" style="padding-top:calc(var(--st) + 20px);padding-bottom:16px">
-      <div class="row" style="gap:14px">${av('me', 64)}<div class="col grow gap4"><span class="h-lg row" style="gap:6px">${esc(me.name)}${idDone() ? vbadge(20) : ''}${isPrem() ? premium(20) : ''}</span><span class="t-sm">${esc(me.email)} · ★ 4,8</span></div></div>
+      <div class="row" data-go="/edit" style="gap:14px;cursor:pointer">${av('me', 64)}<div class="col grow gap4" style="min-width:0"><span class="h-lg row" style="gap:6px">${esc(me.name)}${idDone() ? vbadge(20) : ''}${isPrem() ? premium(20) : ''}</span><span class="t-sm">${esc(me.email)} · ★ ${star(4.8)}</span></div><button class="btn sm out auto" style="height:36px" data-go="/edit">Sửa</button></div>
       <div class="row mt20" style="gap:12px;padding:16px;border-radius:24px;background:var(--ink);color:#fff"><span class="col grow gap4"><b style="font-size:16px">Sẵn sàng nhận việc</b><span class="t-xs" style="color:#D9D9D4">${me.working ? 'Bạn đang hiện trong kết quả tìm người và được báo việc mới quanh đây' : 'Đang tắt · bạn không nhận lời nhờ mới'}</span></span><button class="sw${me.working ? ' on' : ''}" data-a="toggleWorking" aria-label="Bật tắt nhận việc"></button></div>
       <div class="card mt12" style="padding:14px 16px"><div class="row"><b class="grow" style="font-size:16px">Dịch vụ của bạn</b><button class="link" data-go="/services">Sửa</button></div><div class="col mt8">${me.services.length ? me.services.map(sv => `<div class="row" style="gap:10px;padding:8px 0;border-top:1px solid var(--line)"><span class="emo" style="font-size:20px">${CAT[sv.s].icon}</span><span class="grow s" style="font-size:14px">${esc(CAT[sv.s].name)}</span><span class="t-sm" style="color:var(--ink)">${sv.prices.map(p => k(p[0]) + '/' + p[1]).join(' · ')}</span></div>`).join('') : '<span class="t-sm">Chưa có dịch vụ nào. Thêm để người quanh đây tìm thấy bạn.</span>'}</div></div>
       <div class="card list mt12" style="overflow:hidden">${li('card', 'Tài khoản nhận tiền', `<span class="t-sm s" style="color:var(--ink)">${me.bank ? esc(me.bank.bank) + ' ···· ' + esc(me.bank.no.slice(-4)) : 'Chưa thêm'}</span>${ic('chevR', 16)}`, 'data-go="/bank"')}
-      ${li('card', 'Thu nhập', ic('chevR', 16), 'data-go="/income"')}
+      ${li('globe', 'Trang web của bạn', `<span class="t-sm s ell" style="color:var(--ink);max-width:150px" data-u="1">nhoti.vn/${mySlug()}</span>${ic('chevR', 16)}`, 'data-a="openSheetBtn" data-v="myweb"')}
+      ${li('cash', 'Thu nhập', ic('chevR', 16), 'data-go="/income"')}
       ${li('shield', 'Xác minh ID / Passport', idDone() ? '<span class="pill lime" style="height:28px">Đã xác minh</span>' : (S.me.idv ? '<span class="t-sm s" style="color:var(--ink)">Đang kiểm tra</span>' : '<span class="btn sm out auto" style="height:36px">Xác minh</span>'), 'data-go="/verify"')}
       ${li('crown', 'Gói trả phí', isPrem() ? '<span class="pill lime" style="height:28px">Premium</span>' : `<span class="t-sm s" style="color:var(--ink)">Còn ${Math.max(0, FREE_LIMIT - usedToday())}/${FREE_LIMIT} lượt hôm nay</span>${ic('chevR', 16)}`, 'data-go="/premium"')}
       ${li('check', 'Chỉ nhận việc từ người đã xác minh', `<span class="sw${me.verifiedOnly ? ' on' : ''}"></span>`, 'data-a="toggleVerified"')}
-      ${S.blocked.length ? li('x', 'Người đã chặn', `<span class="t-sm s" style="color:var(--ink)">${S.blocked.length}</span>${ic('chevR', 16)}`, 'data-a="openSheetBtn" data-v="blocked"') : ''}
+      ${S.blocked.length + S.blockAfter.length ? li('x', 'Người đã chặn', `<span class="t-sm s" style="color:var(--ink)">${S.blocked.length + S.blockAfter.length}</span>${ic('chevR', 16)}`, 'data-a="openSheetBtn" data-v="blocked"') : ''}
       ${li('globe', 'Ngôn ngữ và khu vực', `<span class="t-sm s" style="color:var(--ink)">${S.lang === 'en' ? 'English' : 'Tiếng Việt'} · ${S.region === 'US' ? 'United States' : 'Việt Nam'}</span>${ic('chevR', 16)}`, 'data-a="openSheetBtn" data-v="lang"')}
       ${li('history', 'Lịch sử việc', ic('chevR', 16), 'data-a="history"')}</div>
       <div class="card list mt12" style="overflow:hidden">${li('info', 'Về bản demo này', ic('chevR', 16), 'data-a="openSheetBtn" data-v="about"')}${li('clock', 'Tua nhanh 15 phút', '<span class="t-xs">để thử hết giờ</span>', 'data-a="ff"')}${li('refresh', 'Đặt lại dữ liệu demo', '', 'data-a="reset"')}${li('logout', 'Đăng xuất', '', 'data-a="logout"')}</div><p class="t-xs center mt16">Bản demo ${VERSION}</p></div>
@@ -1080,6 +1050,7 @@
   SHEETS.cash = (r, sh) => { const c = convo(sh.id); return `<div class="sbody"><span class="ico lime" style="width:56px;height:56px;border-radius:99px">${ic('cash', 26)}</span><h2 class="h-lg mt16">Nhận tiền mặt ${vnd(total(c))}?</h2><p class="t-sm mt8">Bấm xác nhận khi bạn đã cầm đủ tiền. Đơn sẽ chuyển sang Hoàn thành.</p></div>
     <div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Chưa</button><button class="btn pri" data-a="cashDone" data-v="${c.id}">Đã nhận đủ</button></div></div>`; };
   SHEETS.issue = (r, sh) => `<div class="sbody"><h2 class="h-lg">Có vấn đề gì?</h2><p class="t-sm mt8">Mình nhắn cho người làm để hai bên xử lý trước khi thanh toán.</p><div class="col gap8 mt16">${['Chưa xong hết việc', 'Làm chưa đúng như mô tả', 'Có đồ bị hư hỏng', 'Vấn đề khác'].map(x => `<button class="radio" data-a="sendIssue" data-v="${sh.id}|${x}"><i></i>${x}</button>`).join('')}</div></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`;
+  const pidOf = id => { const c = convo(id); return c ? c.pid : id; }; // menu mở được từ trò chuyện (mã đơn) hoặc hồ sơ (mã người)
   const lirow = (icon, label, act) => `<button class="li" ${act} style="width:100%;border-left:none;border-right:none;border-bottom:none;background:none;text-align:left">${ic(icon, 20)}<span class="grow">${label}</span>${ic('chevR', 16)}</button>`;
   SHEETS.lang = () => {
     const rad = (on, act, v, label) => `<button class="radio${on ? ' on' : ''}" data-a="${act}" data-v="${v}"><i></i>${label}</button>`;
@@ -1087,14 +1058,17 @@
       <p class="lbl mt16">Ngôn ngữ</p><div class="col gap8">${rad(S.lang !== 'en', 'setLang', 'vi', 'Tiếng Việt')}${rad(S.lang === 'en', 'setLang', 'en', 'English')}</div>
       <p class="lbl mt16">Khu vực</p><div class="col gap8">${rad(S.region !== 'US', 'setRegion', 'VN', 'Việt Nam · VND · VietQR')}${rad(S.region === 'US', 'setRegion', 'US', 'United States · USD · Zelle, Venmo…')}</div></div><div class="foot"><button class="btn pri lg" data-a="closeSheet">Đóng</button></div>`;
   };
-  SHEETS.more = (r, sh) => { const c = convo(sh.id); const n = person(c.pid).name; return `<div class="sbody"><h2 class="h-lg">${esc(n)}</h2><div class="card list mt16" style="overflow:hidden">${lirow('warn', 'Báo cáo ' + esc(n), 'data-a="openReport" data-v="' + c.id + '"')}${lirow('x', 'Chặn ' + esc(n), 'data-a="openBlock" data-v="' + c.id + '"')}</div></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`; };
+  SHEETS.more = (r, sh) => { const pid = pidOf(sh.id), P = person(pid), n = P.name; return `<div class="sbody"><h2 class="h-lg">${esc(n)}</h2><div class="card list mt16" style="overflow:hidden">${P.hirer ? '' : lirow('share', 'Chia sẻ hồ sơ', 'data-a="shareP" data-v="' + pid + '"')}${lirow('warn', 'Báo cáo ' + esc(n), 'data-a="openReport" data-v="' + sh.id + '"')}${isBlocked(pid) ? lirow('x', 'Bỏ chặn ' + esc(n), 'data-a="unblock" data-v="' + pid + '"') : willBlock(pid) ? lirow('x', 'Bỏ lệnh chặn', 'data-a="cancelBlock" data-v="' + pid + '"') : lirow('x', 'Chặn ' + esc(n), 'data-a="openBlock" data-v="' + sh.id + '"')}</div></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`; };
+  SHEETS.hist = () => `<div class="sbody"><div class="row"><h2 class="h-lg grow">Lịch sử tìm kiếm</h2>${S.hist.length ? '<button class="link" data-a="histClear">Xóa hết</button>' : ''}</div>${S.hist.length ? `<div class="col mt12">${S.hist.map((h, i) => `<div class="row" style="gap:4px;border-top:1px solid var(--line)"><button class="row grow" data-a="histGo" data-v="${i}" style="gap:12px;padding:10px 0;border:none;background:none;text-align:left;min-width:0">${h.s ? svcIco(h.s, 40) : `<span class="ico" style="width:40px;height:40px">${ic('search', 18)}</span>`}<span class="col grow" style="min-width:0"><b class="ell" style="font-size:15px" data-u="1">${esc(h.q)}</b><span class="t-xs">${h.m === 'nguoi' ? 'Tìm người làm' : 'Tìm việc để nhận'}</span></span></button><button class="ib plain" data-a="histDel" data-v="${i}" aria-label="Xóa khỏi lịch sử">${ic('x', 18)}</button></div>`).join('')}</div>` : '<p class="t-sm mt12">Chưa có gì. Những câu bạn gõ tìm sẽ hiện ở đây để tìm lại nhanh.</p>'}</div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`;
+  SHEETS.myweb = () => `<div class="sbody"><h2 class="h-lg">Trang web của bạn</h2><p class="t-sm mt8">Ai có link cũng xem được dịch vụ, giá, đánh giá của bạn và bấm Nhờ, không cần cài app.</p><div class="row mt16" style="gap:12px;padding:14px 16px;border-radius:20px;background:var(--ink);color:#fff">${av('me', 48)}<span class="col grow" style="min-width:0"><b class="ell">${esc(S.me.name)}</b><span class="t-xs ell" style="color:#C8F43C" data-u="1">nhoti.vn/${mySlug()}</span></span></div><p class="t-xs mt12">Bản demo: dữ liệu nằm trên máy này nên người khác mở link chưa thấy trang của bạn.</p></div><div class="foot"><button class="btn pri lg" data-a="openWeb">Xem trang</button><div class="g2"><button class="btn out" data-go="/edit">Sửa hồ sơ</button><button class="btn out" data-a="shareMe">Chia sẻ</button></div></div>`;
+  SHEETS.photo = (r, sh) => { const c = convo(sh.id), m = c && c.msgs[sh.i]; return `<div class="sbody"><img src="${m && m.src || ''}" alt="Ảnh trong trò chuyện" style="display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:16px;background:var(--soft)"></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`; };
   SHEETS.report = (r, sh) => {
-    const c = convo(sh.id); const n = person(c.pid).name; const sel = ui.rr;
+    const n = person(pidOf(sh.id)).name; const sel = ui.rr;
     const reasons = ['Thái độ không tốt', 'Không đến như đã hẹn', 'Đòi thêm tiền', 'Quấy rối', 'Lừa đảo', 'Lý do khác'];
-    return `<div class="sbody"><h2 class="h-lg">Báo cáo ${esc(n)}</h2><p class="t-sm mt8">Chọn một lý do. ${esc(n)} sẽ không biết ai đã báo cáo.</p><div class="col gap8 mt16">${reasons.map(x => `<button class="radio${sel === x ? ' on' : ''}" data-a="setRR" data-v="${x}"><i></i>${x}</button>`).join('')}</div><label class="chk mt16"><input type="checkbox" data-m="rblock" ${ui.rblock !== false ? 'checked' : ''}> Chặn luôn ${esc(n)}</label></div><div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Hủy</button><button class="btn pri" data-a="sendReport" data-v="${c.id}" ${sel ? '' : 'disabled'}>Gửi báo cáo</button></div></div>`;
+    return `<div class="sbody"><h2 class="h-lg">Báo cáo ${esc(n)}</h2><p class="t-sm mt8">Chọn một lý do. ${esc(n)} sẽ không biết ai đã báo cáo.</p><div class="col gap8 mt16">${reasons.map(x => `<button class="radio${sel === x ? ' on' : ''}" data-a="setRR" data-v="${x}"><i></i>${x}</button>`).join('')}</div><label class="chk mt16"><input type="checkbox" data-m="rblock" ${ui.rblock !== false ? 'checked' : ''}> ${liveWith(pidOf(sh.id)) ? 'Chặn ' + esc(n) + ' khi xong đơn đang làm' : 'Chặn luôn ' + esc(n)}</label></div><div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Hủy</button><button class="btn pri" data-a="sendReport" data-v="${sh.id}" ${sel ? '' : 'disabled'}>Gửi báo cáo</button></div></div>`;
   };
-  SHEETS.block = (r, sh) => { const c = convo(sh.id); const n = person(c.pid).name; return `<div class="sbody"><h2 class="h-lg">Chặn ${esc(n)}?</h2><p class="t-sm mt8">Hai bên sẽ không thấy nhau nữa: không tìm thấy nhau, không nhắn tin, không nhận lời nhờ của nhau. Bạn có thể bỏ chặn trong Cá nhân.</p></div><div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Hủy</button><button class="btn danger" data-a="doBlock" data-v="${c.id}">Chặn</button></div></div>`; };
-  SHEETS.blocked = () => `<div class="sbody"><h2 class="h-lg">Người đã chặn</h2><div class="col mt12">${S.blocked.length ? S.blocked.map(pid => `<div class="row" style="gap:12px;padding:10px 0;border-top:1px solid var(--line)">${av(pid, 40)}<b class="grow" style="font-size:15px">${esc(person(pid).name)}</b><button class="btn sm out auto" style="height:36px" data-a="unblock" data-v="${pid}">Bỏ chặn</button></div>`).join('') : '<p class="t-sm">Chưa chặn ai.</p>'}</div></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`;
+  SHEETS.block = (r, sh) => { const pid = pidOf(sh.id), n = person(pid).name, lv = liveWith(pid); return `<div class="sbody"><h2 class="h-lg">Chặn ${esc(n)}?</h2>${lv ? `<div class="row mt12" style="gap:12px;padding:12px 14px;border-radius:16px;background:var(--soft);align-items:flex-start">${ic('clock', 20)}<span class="grow" style="font-size:14px;line-height:1.45"><b>Hai bạn đang có đơn làm dở.</b> Đơn vẫn chạy tới khi trả tiền xong, sau đó mới chặn.</span></div>` : ''}<p class="t-sm mt12">Khi đã chặn, hai bên không tìm thấy nhau, không nhắn tin, không nhận lời nhờ của nhau. Bạn có thể bỏ chặn trong Cá nhân.</p></div><div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Hủy</button><button class="btn danger" data-a="doBlock" data-v="${sh.id}">${lv ? 'Chặn khi xong đơn' : 'Chặn'}</button></div></div>`; };
+  SHEETS.blocked = () => { const line = (pid, sub, act, l) => `<div class="row" style="gap:12px;padding:10px 0;border-top:1px solid var(--line)">${av(pid, 40)}<span class="col grow" style="min-width:0"><b style="font-size:15px">${esc(person(pid).name)}</b>${sub ? `<span class="t-xs">${sub}</span>` : ''}</span><button class="btn sm out auto" style="height:36px" data-a="${act}" data-v="${pid}">${l}</button></div>`; return `<div class="sbody"><h2 class="h-lg">Người đã chặn</h2><div class="col mt12">${S.blockAfter.map(pid => line(pid, 'Sẽ chặn khi xong đơn đang làm', 'cancelBlock', 'Bỏ')).join('')}${S.blocked.map(pid => line(pid, '', 'unblock', 'Bỏ chặn')).join('')}${S.blocked.length + S.blockAfter.length ? '' : '<p class="t-sm">Chưa chặn ai.</p>'}</div></div><div class="foot"><button class="btn out" data-a="closeSheet">Đóng</button></div>`; };
   SHEETS.dispute = (r, sh) => {
     const c = convo(sh.id); const n = person(c.pid).name; const sel = ui.dr;
     const reasons = [n + ' nói đã chuyển nhưng tôi không thấy', n + ' không trả lời', 'Số tiền chuyển thiếu', 'Lý do khác'];
@@ -1145,6 +1119,51 @@
   A.premOn = () => { S.me.premium = true; save(); refresh(); toast('Đã bật Premium', 'Dùng không giới hạn lượt chủ động.', { emoji: '⭐' }); };
   A.premOff = () => { S.me.premium = false; save(); refresh(); };
   A.goPremium = () => { ui.sheet = null; go('/premium'); };
+  // Chọn ảnh từ máy (iPhone hỏi chụp mới hay lấy từ thư viện), thu nhỏ rồi trả về dạng data URL
+  function pickPhoto(max, square, cb) {
+    const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = 'pickPhoto'; f.style.display = 'none';
+    f.onchange = () => {
+      const file = f.files && f.files[0]; f.remove(); if (!file) return;
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const w = im.naturalWidth, h = im.naturalHeight, side = Math.min(w, h), cv = document.createElement('canvas');
+        const z = Math.min(1, max / (square ? side : Math.max(w, h)));
+        cv.width = Math.round((square ? side : w) * z); cv.height = Math.round((square ? side : h) * z);
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+        if (square) g.drawImage(im, (w - side) / 2, (h - side) / 2, side, side, 0, 0, cv.width, cv.height); else g.drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); cb(cv.toDataURL('image/jpeg', 0.72));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); toast('Không mở được ảnh này', 'Thử ảnh khác nhé.', { emoji: '🖼️' }); };
+      im.src = url;
+    };
+    document.body.appendChild(f); f.click();
+  }
+  A.sendPhoto = () => { const id = cur.id; pickPhoto(900, false, src => {
+    const c = convo(id); if (!c) return; addMsg(c, 'me', 'Ảnh', 'photo'); c.msgs[c.msgs.length - 1].src = src;
+    // chỉ giữ 12 ảnh gần nhất để không đầy bộ nhớ trình duyệt
+    const all = S.convos.flatMap(x => x.msgs.filter(m => m.src)); if (all.length > 12) { const others = S.convos.filter(x => x !== c).flatMap(x => x.msgs.filter(m => m.src)); (others[0] || c.msgs.find(m => m.src)).src = ''; }
+    save(); refresh(); replyTo(c, ['Mình thấy ảnh rồi nhé.', 'Ok, mình xem ảnh rồi.']);
+  }); };
+  A.viewPhoto = (v) => { const [id, i] = v.split('|'); openSheet('photo', { id, i: +i }); };
+  A.pickAvatar = () => pickPhoto(320, true, src => { ui.ph = src; refresh(); });
+  A.rmAvatar = () => { ui.ph = ''; refresh(); };
+  A.saveMe = () => {
+    const n = (ui.nm || '').trim(); if (n.length < 2) return; const me = S.me;
+    me.name = n; me.photo = ui.ph || ''; me.tag = (ui.mt || '').trim(); me.intro = (ui.mi || '').trim();
+    me.social = {}; SOCS.forEach(([key]) => { const v = (ui['so_' + key] || '').trim(); if (v) me.social[key] = v; });
+    save(); toast('Đã lưu hồ sơ', 'Trang web của bạn cũng đổi theo.', { emoji: '✅' }); back('/me');
+  };
+  A.actSearch = () => { if (ui.as === undefined) { ui.as = ''; refresh(); const e = document.getElementById('as'); if (e) e.focus(); } else { ui.as = undefined; refresh(); } };
+  const BASE = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+  function share(title, url) {
+    ui.sheet = null; refresh();
+    if (navigator.share) { navigator.share({ title, url }).catch(() => { }); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Đã sao chép link', title, { emoji: '🔗' }), () => toast('Link để chia sẻ', url, { emoji: '🔗', ms: 6000 }));
+  }
+  A.shareP = (pid) => share(person(pid).name + ' · Nhờ Tí', BASE + 'web.html#/u/' + slugOf(pid));
+  A.shareJ = (jid) => { const j = D.jobs.find(x => x.id === jid); share(j.title + ' · Nhờ Tí', BASE + 'index.html#/job/' + jid); };
+  A.shareMe = () => share(S.me.name + ' · Nhờ Tí', BASE + 'web.html#/u/' + mySlug());
+  A.openWeb = () => { location.href = 'web.html#/u/' + mySlug(); };
   A.soon = (v) => toast(v || 'Sắp có', 'Phần này chưa làm trong bản demo.', { emoji: '🛠️' });
   A.tab = (v) => go('/' + v, 'tab');
   A.closeSheet = () => { ui.sheet = null; refresh(); };
@@ -1154,13 +1173,17 @@
   A.emailNext = () => { if (!(/.+@.+\..+/.test(ui.em || '') && (ui.pw || '').length >= 8)) return; S.pendingEmail = ui.em.trim(); go('/otp'); };
   A.otpNext = () => { if ((ui.otp || '').length < 6) return; go('/name'); };
   A.resend = () => { ui.rs = Date.now() + 42000; toast('Đã gửi lại mã', S.pendingEmail, { emoji: '✉️' }); refresh(); };
-  A.finishName = () => { const n = (ui.nm || '').trim(); if (n.length < 2) return; S.me.name = n; S.me.email = S.pendingEmail || 'ban@gmail.com'; S.authed = true; save(); stack = []; go('/home', 'tab'); setTimeout(consumeHandoff, 300); setTimeout(() => toast('Chào ' + n + ' 👋', 'Bạn có 3 việc cần xem trong Hoạt động.', { emoji: '🙌', go: '/activity' }), 600); };
+  A.finishName = () => { const n = (ui.nm || '').trim(); if (n.length < 2) return; S.me.name = n; if (ui.ph) S.me.photo = ui.ph; S.me.email = S.pendingEmail || 'ban@gmail.com'; S.authed = true; save(); stack = []; go('/home', 'tab'); setTimeout(consumeHandoff, 300); setTimeout(() => toast('Chào ' + n + ' 👋', 'Bạn có 3 việc cần xem trong Hoạt động.', { emoji: '🙌', go: '/activity' }), 600); };
   A.forgotNext = () => { const st = ui.step || 1; if (st < 3) { ui.step = st + 1; refresh(); } else { toast('Đã đổi mật khẩu', 'Đăng nhập bằng mật khẩu mới nhé.', { emoji: '🔒' }); back('/email'); } };
   A.forgotBack = () => { ui.step = (ui.step || 2) - 1; refresh(); };
   A.toggleMode = () => { ctx.mode = ctx.mode === 'nguoi' ? 'viec' : 'nguoi'; save(); if (cur.name === 'results') go('/results/' + cur.id + '?q=' + encodeURIComponent(cur.q.q || ''), 'replace'); else refresh(); };
+  function addHist(q, sid) { S.hist = [{ q, s: sid || '', m: ctx.mode, t: Date.now() }].concat(S.hist.filter(x => !(norm(x.q) === norm(q) && x.m === ctx.mode))).slice(0, 20); }
+  A.histGo = (i) => { const h = S.hist[+i]; if (!h) return; ctx.mode = h.m; ctx.q = h.q; ui.sheet = null; addHist(h.q, h.s); save(); go((h.s ? '/results/' + h.s + '?q=' : '/ask?q=') + encodeURIComponent(h.q)); };
+  A.histDel = (i) => { S.hist.splice(+i, 1); save(); refresh(); };
+  A.histClear = () => { S.hist = []; save(); refresh(); };
   A.search = () => {
     const q = (ui.q || '').trim(); if (!q) { const i = document.getElementById('q'); if (i) i.focus(); return; }
-    const sid = matchService(q); ctx.q = q; save();
+    const sid = matchService(q); ctx.q = q; addHist(q, sid); save();
     if (sid) go('/results/' + sid + '?q=' + encodeURIComponent(q));
     else go('/ask?q=' + encodeURIComponent(q));
   };
@@ -1191,15 +1214,16 @@
   A.findOther = (id) => { const c = convo(id); go('/results/' + c.s); };
   A.reRequest = (id) => { const c = convo(id); go('/p/' + c.pid + '?s=' + c.s); };
   A.togglePin = () => { ui.pinOpen = !ui.pinOpen; refresh(); };
-  A.say = (t) => sendText(t);
+  A.say = (t) => t === 'Gửi ảnh việc đã làm' ? A.sendPhoto() : sendText(t);
   A.send = () => { const t = (ui.msg || '').trim(); if (!t) return; ui.msg = ''; sendText(t, true); };
+  function replyTo(c, rep) {
+    if (['cancelled', 'declined', 'declinedMe', 'notChosen', 'expired'].includes(c.st) || Math.random() >= 0.85) return;
+    themSay(c, rep[c.msgs.length % rep.length], 2400);
+  }
   function sendText(t, typed) {
     const c = convo(cur.id); if (!c) return;
     addMsg(c, 'me', t); if (typed) c.msgs[c.msgs.length - 1].u = 1; save(); refresh();
-    if (!['cancelled', 'declined', 'declinedMe', 'notChosen', 'expired'].includes(c.st) && Math.random() < 0.85) {
-      const rep = ['Dạ ok bạn 👍', 'Ok, mình nắm rồi nhé.', 'Vâng, để mình xem ạ.', 'Được bạn ơi.'];
-      themSay(c, rep[c.msgs.length % rep.length], 2400);
-    }
+    replyTo(c, ['Dạ ok bạn 👍', 'Ok, mình nắm rồi nhé.', 'Vâng, để mình xem ạ.', 'Được bạn ơi.']);
   }
   A.quick = (id) => {
     const c = convo(id); const s = status(c);
@@ -1261,10 +1285,15 @@
   A.openMenu = (id) => openSheet('more', { id });
   A.openReport = (id) => { ui.rr = null; ui.rblock = true; openSheet('report', { id }); };
   A.setRR = (x) => { ui.rr = x; refresh(); };
-  A.sendReport = (id) => { const c = convo(id); S.reports.push({ pid: c.pid, reason: ui.rr, at: Date.now() }); ui.sheet = null; if (ui.rblock !== false) { blockPid(c.pid); } else { save(); refresh(); toast('Đã gửi báo cáo', 'Nhờ Tí sẽ xem xét. ' + person(c.pid).name + ' không biết ai báo cáo.', { emoji: '📨' }); } };
+  A.sendReport = (id) => { const pid = pidOf(id); S.reports.push({ pid, reason: ui.rr, at: Date.now() }); ui.sheet = null; if (ui.rblock !== false) { blockPid(pid); } else { save(); refresh(); toast('Đã gửi báo cáo', 'Nhờ Tí sẽ xem xét. ' + person(pid).name + ' không biết ai báo cáo.', { emoji: '📨' }); } };
   A.openBlock = (id) => openSheet('block', { id });
-  function blockPid(pid) { if (!isBlocked(pid)) S.blocked.push(pid); ui.sheet = null; save(); toast('Đã chặn ' + person(pid).name, 'Hai bên sẽ không thấy nhau nữa.', { emoji: '🚫' }); go('/activity', 'tab'); }
-  A.doBlock = (id) => blockPid(convo(id).pid);
+  function blockPid(pid) {
+    ui.sheet = null; const n = person(pid).name;
+    if (liveWith(pid)) { if (!willBlock(pid)) S.blockAfter.push(pid); save(); refresh(); toast('Sẽ chặn ' + n + ' khi xong đơn', 'Đơn đang làm vẫn chạy bình thường tới khi trả tiền xong.', { emoji: '⏳' }); return; }
+    closeOpen(pid); if (!isBlocked(pid)) S.blocked.push(pid); save(); toast('Đã chặn ' + n, 'Hai bên sẽ không thấy nhau nữa.', { emoji: '🚫' }); go('/activity', 'tab');
+  }
+  A.cancelBlock = (pid) => { S.blockAfter = S.blockAfter.filter(x => x !== pid); save(); refresh(); toast('Đã bỏ lệnh chặn', person(pid).name + ' sẽ không bị chặn khi xong đơn.', { emoji: '👌' }); };
+  A.doBlock = (id) => blockPid(pidOf(id));
   A.unblock = (pid) => { S.blocked = S.blocked.filter(x => x !== pid); save(); if (!S.blocked.length) ui.sheet = null; refresh(); toast('Đã bỏ chặn', person(pid).name, { emoji: '✅' }); };
   A.repost = (id) => { const j = S.myJobs.find(x => x.id === id); ui.ps = j.s; ui.price = j.price; ui.pt = j.title; go('/post'); };
   A.ff = () => { const t = Date.now() + 1500; S.convos.forEach(c => { if (c.deadline > Date.now()) c.deadline = t; if (c.nrDl > Date.now()) c.nrDl = t; }); S.myJobs.forEach(j => { if (j.st === 'open' && j.deadline > Date.now()) j.deadline = t; }); save(); toast('Đã tua nhanh 15 phút', 'Các đơn đang đếm giờ sẽ hết giờ ngay.', { emoji: '⏩' }); };
@@ -1278,15 +1307,8 @@
     spend(); S.convos.unshift(c); save(); go('/chat/' + c.id);
   };
   A.setF = (f) => { ui.f = f; refresh(); };
-  A.setRole = (r) => { ui.role = r; refresh(); };
   A.toggleDone = () => { ui.showDone = !ui.showDone; refresh(); };
   // đăng việc
-  const tcNext = (f) => { f(ui.tc); refresh(); setTimeout(() => { const b = document.getElementById('tcb'); if (b) b.scrollTo({ top: b.scrollHeight, behavior: 'smooth' }); }, 40); };
-  A.tcSvc = (v) => tcNext(t => { t.svc = v; t.step = 1; });
-  A.tcWhen = (v) => tcNext(t => { t.when = v; t.step = 2; });
-  A.tcPrice = (v) => tcNext(t => { t.price = +v; t.step = 3; });
-  A.tcRestart = () => tcNext(t => { Object.keys(t).forEach(x => delete t[x]); t.step = 0; });
-  A.tcPost = () => { const t = ui.tc; ui.ps = t.svc; ui.pw = t.when; ui.price = t.price; ui.pt = ''; ui.pd = ''; A.postJob(); };
   A.postSvc = (s) => { const was = ui.ps && !ui.pother && postPresets(ui.ps)[0] === ui.price; ui.ps = s; if (!ui.pother && (!ui.price || was)) ui.price = postPresets(s)[0]; refresh(); };
   A.postAmt = (v) => { if (v === 'other') { ui.pother = true; ui.price = 0; refresh(); setTimeout(() => { const e = document.getElementById('pp'); if (e) e.focus(); }, 60); return; } ui.pother = false; ui.price = +v; refresh(); };
   A.postWhen = (w) => { ui.pw = w; refresh(); };

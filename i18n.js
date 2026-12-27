@@ -223,3 +223,24 @@ Object.assign(window.NHOTI_EN, {"giá chung": "usual"});
 window.NHOTI_EN_RULES.unshift(
   [/^\s*Người quanh đây thường lấy (từ |khoảng )?(.+?) cho việc này\.\s*$/g, (m, a, v) => 'People nearby usually charge ' + (a && a.trim() === 'khoảng' ? 'about ' : 'from ') + v + ' for this.']
 );
+Object.assign(window.NHOTI_EN, {
+"Trong trò chuyện":"In chat","Vd: khiêng tủ xuống tầng 1":"e.g. carry a wardrobe down to floor 1","Vd: dọn căn hộ 2 phòng ngủ":"e.g. clean a 2-bedroom apartment","Vd: mua 2 ly cà phê và bánh mì":"e.g. buy 2 coffees and a sandwich","Vd: giao tài liệu trong quận":"e.g. deliver documents in the district","Vd: sửa vòi nước bị rỉ":"e.g. fix a leaking tap","Vd: trông bé 5 tuổi buổi tối":"e.g. watch a 5-year-old in the evening",
+"Sửa hồ sơ":"Edit profile","Bỏ ảnh":"Remove photo","Ảnh thật dễ được nhờ hơn":"A real photo gets you more requests","Câu nổi bật":"Highlight","Vd: Có xe ba gác, tới trong 15 phút":"e.g. Has a cargo trike, there in 15 minutes","Bạn làm được gì, kinh nghiệm bao lâu…":"What you can do, how long you've done it…","(hiện trên trang web của bạn)":"(shown on your web page)","Chọn ảnh đại diện":"Choose a profile photo","Đã lưu hồ sơ":"Profile saved","Trang web của bạn cũng đổi theo.":"Your web page is updated too.",
+"Trang web của bạn":"Your web page","Ai có link cũng xem được dịch vụ, giá, đánh giá của bạn và bấm Nhờ, không cần cài app.":"Anyone with the link can see your services, prices and reviews and send you a request, no app needed.","Bản demo: dữ liệu nằm trên máy này nên người khác mở link chưa thấy trang của bạn.":"Demo: your data lives on this device, so others can't open your page yet.","Xem trang":"View page","Chia sẻ":"Share","Chia sẻ hồ sơ":"Share profile",
+"Đã sao chép link":"Link copied","Link để chia sẻ":"Link to share","Bỏ lệnh chặn":"Cancel the block","Hai bạn đang có đơn làm dở.":"You two have an order in progress.","Đơn vẫn chạy tới khi trả tiền xong, sau đó mới chặn.":"It continues until it's paid, then the block takes effect.","Khi đã chặn, hai bên không tìm thấy nhau, không nhắn tin, không nhận lời nhờ của nhau. Bạn có thể bỏ chặn trong Cá nhân.":"Once blocked, you can't find, message or request each other. You can unblock in Profile.","Chặn khi xong đơn":"Block when it's done","Sẽ chặn khi xong đơn đang làm":"Will be blocked when the current order ends","Đơn đang làm vẫn chạy bình thường tới khi trả tiền xong.":"The current order continues as normal until it's paid.","Đơn đã xong nên lệnh chặn có hiệu lực.":"The order is done, so the block is now on.","Đã bỏ lệnh chặn":"Block cancelled","Bạn đã chặn người này · Bỏ chặn":"You blocked this person · Unblock",
+"Tên người hoặc tên việc":"Person or job name","Không tìm thấy việc nào":"No matching jobs","Thử tên người hoặc tên việc khác.":"Try another person or job name.","Đóng tìm":"Close search",
+"Lịch sử tìm kiếm":"Search history","Xóa hết":"Clear all","Tìm người làm":"Looking for a worker","Tìm việc để nhận":"Looking for work","Xóa khỏi lịch sử":"Remove from history","Chưa có gì. Những câu bạn gõ tìm sẽ hiện ở đây để tìm lại nhanh.":"Nothing yet. What you search for shows up here so you can run it again.",
+"Ảnh trong trò chuyện":"Photo in chat","Ảnh đã gửi":"Photo sent","Xem ảnh":"View photo","Gửi ảnh":"Send photo","Ảnh cũ, bản demo không giữ lại":"Older photo, not kept in the demo","Mình thấy ảnh rồi nhé.":"Got the photo, thanks.","Ok, mình xem ảnh rồi.":"Okay, I've seen the photo.","Không mở được ảnh này":"Couldn't open this photo","Thử ảnh khác nhé.":"Try another one.",
+"Tạm nghỉ":"Taking a break","Sửa hồ sơ trong app":"Edit profile in the app","Đây là trang của bạn. Người khác sẽ thấy nút Nhờ ở đây.":"This is your page. Others see the request button here.","Đây là trang của bạn, người khác bấm mới gửi được":"This is your page. Only others can send a request.","Thêm câu nổi bật và giới thiệu để người ta dễ nhờ bạn hơn.":"Add a highlight and an intro so people can choose you more easily."
+});
+window.NHOTI_EN_RULES.unshift(
+  [/^\s*Trong (\d+) (km|mi)\s*$/g, 'Within $1 $2'],
+  [/Sẽ chặn (.+) khi xong đơn này/g, 'Will block $1 when this order ends'],
+  [/^Sẽ chặn (.+) khi xong đơn$/g, 'Will block $1 when the order ends'],
+  [/^\s*Chặn (.+) khi xong đơn đang làm\s*$/g, 'Block $1 when the current order ends'],
+  [/^(.+) sẽ không bị chặn khi xong đơn\.$/g, "$1 won't be blocked when the order ends."],
+  [/^Bạn đã chặn (.+)\. Hai bên không nhắn được cho nhau\.$/g, "You blocked $1. You can't message each other."],
+  [/^\s*Bỏ chặn (.+)$/g, 'Unblock $1'],
+  [/^(\d+) việc$/g, '$1 jobs']
+);
+Object.assign(window.NHOTI_EN, {"Bỏ":"Undo","Thêm phần giới thiệu để người ta dễ chọn bạn hơn.":"Add an intro so people can choose you more easily.","Trả tiền trực tiếp cho người làm, Nhờ Tí không giữ tiền.":"Pay the worker directly. Nhờ Tí never holds your money.","Bản demo bấm thử, dữ liệu mẫu.":"Clickable demo with sample data."});

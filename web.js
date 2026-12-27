@@ -63,10 +63,16 @@
 
   /* ======== Trang web công khai ======== */
   const norm = s => (' ' + String(s || '') + ' ').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-  const slugOf = id => norm(PEOPLE[id].name).trim().replace(/\s+/g, '');
+  // Trang của chính người đang đăng nhập trên máy này, lấy từ dữ liệu app
+  const slugBase = n => norm(n).trim().replace(/[^a-z0-9]+/g, '');
+  const slugOf = id => id === 'me' ? (() => { const b = slugBase(PEOPLE.me.name) || 'toi'; return Object.keys(PEOPLE).some(x => x !== 'me' && !PEOPLE[x].hirer && slugBase(PEOPLE[x].name) === b) ? b + '2' : b; })() : slugBase(PEOPLE[id].name);
+  if (S && S.authed && S.me && S.me.name && (S.me.services || []).length) {
+    const m = S.me;
+    PEOPLE.me = { name: m.name, color: '#C8F43C', photo: m.photo || '', verified: !!(m.idv && m.idv.st === 'ok'), premium: !!m.premium, star: 4.8, reviews: 9, connects: 9, reply: '~5 phút', dist: 0, status: m.working ? 'ready' : 'off', tag: m.tag || '', intro: m.intro || '', area: 'Cầu Giấy, Hà Nội', radius: 5, social: m.social || {}, services: m.services, mine: true };
+  }
   const SLUG = {}; Object.keys(PEOPLE).forEach(id => { if (!PEOPLE[id].hirer) SLUG[slugOf(id)] = id; });
   const blocked = () => (S && S.blocked) || [];
-  const workers = () => Object.entries(PEOPLE).filter(([id, p]) => !p.hirer && !blocked().includes(id)).map(([id, p]) => ({ id, p }));
+  const workers = () => Object.entries(PEOPLE).filter(([id, p]) => !p.hirer && !blocked().includes(id) && p.status !== 'off').map(([id, p]) => ({ id, p }));
   const root = document.getElementById('root');
   const W = { tab: 'people', svc: '', ready: false, verified: false, sort: 'fit', q: '', pf: { sid: '', text: '', when: 'Ngay bây giờ' }, gate: null };
   const WHEN = ['Ngay bây giờ', 'Tối nay', 'Ngày mai', 'Cuối tuần'];
@@ -120,7 +126,7 @@
     return `<footer class="ft"><div class="ft-in"><span><b>nhờ tí</b> · nhoti.vn</span><span>Có việc nhỏ cần làm ngay? <a href="index.html#/welcome" style="color:var(--lime);font-weight:600">Đăng việc trong app</a> · Trả tiền trực tiếp cho người làm, Nhờ Tí không giữ tiền.</span><span class="t-xs">Bản demo bấm thử, dữ liệu mẫu.</span></div></footer>`;
   }
   const banner = p => `<div class="bn" style="--c:${p.color}"><span>${p.services.slice(0, 4).map(x => `<i class="emo">${CAT[x.s].icon}</i>`).join('')}</span></div>`;
-  const avatar2 = (p, size) => `<span class="av2" style="width:${size}px;height:${size}px;background:${p.color};font-size:${Math.round(size * 0.42)}px">${esc(lastWord(p.name).charAt(0))}</span>`;
+  const avatar2 = (p, size) => `<span class="av2" style="width:${size}px;height:${size}px;background:${p.color};font-size:${Math.round(size * 0.42)}px">${p.photo ? `<img src="${p.photo}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : esc(lastWord(p.name).charAt(0))}</span>`;
   const rateTxt = p => `${starIc(13)}<b>${star(p.star)}</b><span class="mut">· ${p.reviews}</span>`;
   const stTag = p => p.status === 'ready' ? '<span class="tag on"><i class="dot"></i>Đang rảnh</span>' : '<span class="tag"><i class="dot hollow"></i>Online 20 phút trước</span>';
 
@@ -132,7 +138,7 @@
       <div class="wc-top">${avatar2(p, 112)}<span class="wc-ic">${p.services.slice(0, 2).map(x => `<i class="emo">${CAT[x.s].icon}</i>`).join('')}</span></div>
       <div class="wc-body"><h3 class="nm">${esc(p.name)}${p.verified ? vbadge(18) : ''}${p.premium ? prem(18) : ''}</h3>
         <div class="row gap8 wrap-r">${stTag(p)}<span class="rate">${rateTxt(p)}</span></div>
-        <p class="bio">${esc(p.tag)}</p>
+        <p class="bio"${p.mine ? ' data-u="1"' : ''}>${esc(p.tag)}</p>
         <span class="lnk">${LOGO}nhoti.vn/${slug}</span></div></a>`;
   }
   const emptyHtml = (t, s) => `<div class="empty"><span class="emo" style="font-size:36px">🔍</span><b>${t}</b><span class="mut">${s}</span><a class="btn lime sm" href="index.html#/welcome">Đăng việc trong app</a></div>`;
@@ -174,16 +180,16 @@
     return `${header(false)}<main class="pfw">
       <aside class="pc">${banner(p)}<div class="pc-top">${avatar2(p, 156)}</div>
         <div class="pc-body"><div class="row gap8 wrap-r"><h1 class="nm">${esc(p.name)}</h1>${p.verified ? vbadge(26) : ''}${p.premium ? prem(26) : ''}</div>
-          <div class="row gap8 wrap-r" style="margin:10px 0 14px">${p.status === 'ready' ? '<span class="tag solid"><i class="dot"></i>Đang rảnh</span>' : '<span class="tag solid">Online 20 phút trước</span>'}<span class="vsep"></span><span class="row gap6 t-sm">${ic('pin', 15)}${esc(p.area)}</span></div>
-          <p class="bio-l">${esc(p.tag)}</p>
-          <p class="t-sm mut" style="margin:6px 0 0">${esc(p.intro)}</p>
+          <div class="row gap8 wrap-r" style="margin:10px 0 14px">${p.status === 'ready' ? '<span class="tag solid"><i class="dot"></i>Đang rảnh</span>' : p.status === 'off' ? '<span class="tag solid">Tạm nghỉ</span>' : '<span class="tag solid">Online 20 phút trước</span>'}<span class="vsep"></span><span class="row gap6 t-sm">${ic('pin', 15)}${esc(p.area)}</span></div>
+          ${p.tag ? `<p class="bio-l"${p.mine ? ' data-u="1"' : ''}>${esc(p.tag)}</p>` : ''}
+          ${p.intro ? `<p class="t-sm mut" style="margin:6px 0 0"${p.mine ? ' data-u="1"' : ''}>${esc(p.intro)}</p>` : p.mine ? '<p class="t-sm mut" style="margin:6px 0 0">Thêm phần giới thiệu để người ta dễ chọn bạn hơn.</p>' : ''}
           <div class="row gap6 t-sm" style="margin:14px 0">${rateTxt(p)}</div>
           ${soc.length ? `<div class="sicons">${soc.map(([key]) => `<button class="si" data-a="soc" aria-label="${SOC[key][0]}">${SOC[key][1]}</button>`).join('')}</div>` : ''}
           <div class="lnk big">${LOGO}<span class="grow">nhoti.vn/${slugv}</span><button class="icon-btn" data-a="copy" data-v="${slugv}" aria-label="Sao chép link">${ic('copy', 16)}</button></div>
-          <button class="btn lime lg" data-a="openReq" data-v="${W.pf.sid}" style="margin-top:14px">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button></div></aside>
+          ${p.mine ? '<a class="btn lime lg" href="index.html#/edit" style="margin-top:14px">Sửa hồ sơ trong app</a><p class="t-xs mut center" style="margin:10px 0 0">Đây là trang của bạn. Người khác sẽ thấy nút Nhờ ở đây.</p>' : `<button class="btn lime lg" data-a="openReq" data-v="${W.pf.sid}" style="margin-top:14px">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button>`}</div></aside>
       <section class="pp"><nav class="ptabs">${[['jobs', 'Việc nhận'], ['area', 'Khu vực'], ['soc', 'Mạng xã hội']].map(([t, l]) => `<button class="${tab === t ? 'on' : ''}" data-a="ptab" data-v="${t}">${l}</button>`).join('')}</nav>${body}</section></main>
       ${similarHtml(id)}
-      <div class="mbar"><button class="btn lime lg" data-a="openReq" data-v="${W.pf.sid}">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button></div>${footer()}`;
+      <div class="mbar">${p.mine ? '<a class="btn lime lg" href="index.html#/edit">Sửa hồ sơ trong app</a>' : `<button class="btn lime lg" data-a="openReq" data-v="${W.pf.sid}">Nhờ ${esc(lastWord(p.name))} ngay ${ic('arrow', 20)}</button>`}</div>${footer()}`;
   }
   function pageNotFound() { return `${header(false)}<main class="page"><div class="empty" style="margin:80px 0"><span class="emo" style="font-size:40px">🤷</span><b>Không tìm thấy trang này</b><span class="mut">Link có thể đã đổi hoặc người này đã tắt nhận việc.</span><a class="btn lime sm" href="#/explore">Về trang Khám phá</a></div></main>${footer()}`; }
 
@@ -242,7 +248,7 @@
     else if (a === 'pfsvc') { W.pf.sid = v; render(true); }
     else if (a === 'pfwhen') { W.pf.when = v; render(true); }
     else if (a === 'soc') toast('Link mạng xã hội mẫu, chưa mở được');
-    else if (a === 'openReq') { if (v) W.pf.sid = v; W.modal = true; render(true); setTimeout(() => { const rq = document.getElementById('rq'); if (rq) rq.focus({ preventScroll: true }); }, 60); }
+    else if (a === 'openReq') { const pp = PEOPLE[SLUG[parse().id]]; if (pp && pp.mine) { toast('Đây là trang của bạn, người khác bấm mới gửi được'); return; } if (v) W.pf.sid = v; W.modal = true; render(true); setTimeout(() => { const rq = document.getElementById('rq'); if (rq) rq.focus({ preventScroll: true }); }, 60); }
     else if (a === 'reqClose') { W.modal = false; render(true); }
     else if (a === 'ptab') { W.ptab = v; render(true); }
     else if (a === 'copy') { const u = location.href.split('#')[0] + '#/u/' + v; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast('Đã sao chép link'), () => toast('Link: nhoti.vn/' + v)); }
