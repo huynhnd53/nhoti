@@ -218,3 +218,9 @@ a{color:inherit}
 .btn.lnk{background:none;border:none;box-shadow:none;grid-column:1/-1;height:34px;font-weight:600;text-decoration:underline;color:var(--ink)}
 
 .langBtn{position:absolute;right:20px;top:-18px;height:34px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;font:600 13px/1 inherit;color:var(--ink);z-index:3}
+/* Đang tìm người nhận */
+.find{position:relative;display:flex;margin-top:14px}
+.find::before,.find::after{content:'';position:absolute;inset:0;border-radius:24px;border:2px solid #9BCB1E;animation:findp 2.4s ease-out infinite}
+.find::after{animation-delay:1.2s}
+@keyframes findp{from{transform:scale(1);opacity:.8}to{transform:scale(1.9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.find::before,.find::after{animation:none;opacity:.25;transform:scale(1.25)}}

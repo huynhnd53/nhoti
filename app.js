@@ -7,7 +7,7 @@
   const KEY = 'nhoti-demo-v1';
   const UNITS = ['giờ', 'chuyến', 'lần', 'căn', 'm²', 'kg', 'đơn', 'buổi', 'bữa', 'ngày', 'ca', 'mẫu', 'trang', 'ảnh', 'máy'];
   const AREA = 'Dịch Vọng Hậu';
-  const VERSION = '1.14 · 27/12';
+  const VERSION = '1.15 · 29/12';
   const view = document.getElementById('view');
   const layer = document.getElementById('layer');
 
@@ -130,7 +130,7 @@
   }
   function fresh() {
     return {
-      v: 1, authed: false, seq: 100, cancels: 2, blocked: [], blockAfter: [], hist: [], reports: [], lang: (S && S.lang) || undefined, region: (S && S.region) || undefined,
+      v: 1, authed: false, seq: 100, cancels: 2, blocked: [], blockAfter: [], hist: [], taken: [], reports: [], lang: (S && S.lang) || undefined, region: (S && S.region) || undefined,
       me: { name: '', email: '', working: true, verifiedOnly: false, bank: null,
         services: [{ s: 'khieng', note: 'Có xe ba gác', prices: [[150000, 'chuyến'], [80000, 'giờ']] }, { s: 'dondep', note: '', prices: [[80000, 'giờ'], [600000, 'căn']] }] },
       convos: seedConvos(), myJobs: [], ctx: { mode: 'nguoi', q: '' }
@@ -156,7 +156,7 @@
     });
   }
   function save() { flushBlocks(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-  S = load(); S.blocked = S.blocked || []; S.reports = S.reports || []; S.blockAfter = S.blockAfter || []; S.hist = S.hist || [];
+  S = load(); S.blocked = S.blocked || []; S.reports = S.reports || []; S.blockAfter = S.blockAfter || []; S.hist = S.hist || []; S.taken = S.taken || []; S.myJobs.forEach(j => { if (j.st === 'open') j.applicants = []; });
   { const nl = String(navigator.language || 'vi').toLowerCase(); let wp = {}; try { wp = JSON.parse(localStorage.getItem('nhoti-web-prefs') || '{}') || {}; } catch (e) { } if (!S.lang) S.lang = wp.lang || (nl.startsWith('vi') ? 'vi' : 'en'); if (!S.region) S.region = wp.region || (nl === 'en-us' ? 'US' : 'VN'); }
   ctx = S.ctx;
   const convo = id => S.convos.find(c => c.id === id);
@@ -293,9 +293,9 @@
       if (!quiet) notify(c, note);
     });
     S.myJobs.forEach(j => {
-      if (j.st === 'open' && j.deadline && j.deadline <= now && !j.applicants.length) {
+      if (j.st === 'open' && j.deadline && j.deadline <= now) {
         j.st = 'expired'; ch = true;
-        if (!quiet) toast('Việc của bạn hết giờ', 'Chưa ai bấm Để tôi. Bạn đăng lại nhé.', { emoji: '⏰', go: '/myjob/' + j.id });
+        if (!quiet) toast('Việc của bạn hết giờ', 'Chưa ai nhận. Bạn đăng lại nhé.', { emoji: '⏰', go: '/myjob/' + j.id });
       }
     });
     if (ch) { save(); if (cur) refresh(); }
@@ -333,7 +333,7 @@
     o = o || {};
     return `<div class="top">${o.noBack ? '' : backBtn(o.fb)}${title ? `<h1>${title}</h1>` : '<span class="grow"></span>'}${o.right || ''}</div>`;
   }
-  function needCount() { return S.convos.filter(c => !isBlocked(c.pid) && status(c).grp === 'need').length + S.myJobs.filter(j => j.st === 'open' && j.applicants.length).length; }
+  function needCount() { return S.convos.filter(c => !isBlocked(c.pid) && status(c).grp === 'need').length; }
   function tabbar(active) {
     const n = needCount();
     const t = (id, icon, label) => `<button class="${active === id ? 'on' : ''}" data-a="tab" data-v="${id}" aria-label="${label}">${active === id ? `<span style="position:relative;display:block;width:28px;height:28px">${ic(icon, 28, { fill: id === 'me' ? '#C8F43C' : 'none', stroke: '#C8F43C', sw: 2.6, style: 'position:absolute;left:2px;top:2px' })}${ic(icon, 28, { fill: id === 'me' ? '#121212' : 'none', sw: 2.2, style: 'position:absolute;left:0;top:0' })}</span>` : ic(icon, 28)}${id === 'activity' && n ? `<span class="cnt">${n}</span>` : ''}</button>`;
@@ -435,16 +435,23 @@
       }
     }
   }
+  /* Việc đăng lên: ai nhận trước thì được */
+  const SWAP_MS = 2 * 60000; // người nhờ được đổi người trong 2 phút đầu
   function armJob(j) {
-    if (armed.has(j.id)) return; armed.add(j.id);
-    const cand = providers(j.s).map(x => x.id).filter(id => !j.applicants.includes(id));
-    const pick = (cand.length ? cand : ['b1', 'b2']).slice(0, 2);
-    pick.forEach((pid, i) => setTimeout(() => {
-      if (j.st !== 'open') return;
-      j.applicants.push(pid); save();
-      if (cur && ((cur.name === 'myjob' && cur.id === j.id) || cur.name === 'activity')) refresh();
-      if (!(cur && cur.name === 'myjob' && cur.id === j.id)) toast(person(pid).name + ' bấm Để tôi', j.title, { pid, go: '/myjob/' + j.id });
-    }, 3000 + i * 3500));
+    const key = j.id + ':' + (j.skip || []).length;
+    if (armed.has(key)) return; armed.add(key);
+    const first = providers(j.s).find(x => x.p.status === 'ready' && !x.p.silent && !x.p.willDecline && !(j.skip || []).includes(x.id) && (!j.vo || x.p.verified));
+    if (!first) return; // không ai rảnh: chờ tới hết giờ
+    setTimeout(() => { if (j.st === 'open' && S.myJobs.includes(j)) takeJob(j, first.id); }, 4500);
+  }
+  function takeJob(j, pid) {
+    const p = person(pid);
+    const c = { id: nid('c'), role: 'A', pid, s: j.s, title: j.title, desc: j.desc || j.title, units: [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: j.place, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'working', fromJob: true, myJob: j.id, tookAt: Date.now(), t: Date.now(), msgs: [] };
+    sys(c, p.name + ' nhận trước · ' + vnd(j.price)); addMsg(c, 'them', isNowWhen(j.when) ? 'Mình nhận rồi nhé, tới trong ~10 phút.' : 'Mình nhận rồi nhé, tới giờ mình qua.');
+    j.st = 'taken'; j.convoId = c.id; S.convos.unshift(c); save();
+    const here = cur && cur.name === 'myjob' && cur.id === j.id;
+    if (here || (cur && cur.name === 'activity')) refresh();
+    if (!here) toast(p.name + ' đã nhận việc', j.title, { pid, go: '/chat/' + c.id });
   }
 
   /* ---------- tấm trượt ---------- */
@@ -531,7 +538,7 @@
   SCR.home = () => {
     const h = new Date().getHours();
     const when = h < 11 ? 'Sáng nay' : h < 14 ? 'Trưa nay' : h < 18 ? 'Chiều nay' : 'Tối nay';
-    const job = id => { const j = D.jobs.find(x => x.id === id); return `<button class="tile job" data-go="/job/${j.id}">${svcIco(j.s, 44)}<span class="col"><span class="t1">${esc(CAT[j.s].name)}</span><span class="t2">${j.urgent ? 'Cần ngay' : esc(j.when)} · ${j.online ? 'online' : km(j.dist)}</span></span><span class="price">${k(j.price)}</span></button>`; };
+    const job = id => { const j = D.jobs.find(x => x.id === id); return `<button class="tile job" data-go="/job/${j.id}">${svcIco(j.s, 44)}<span class="col"><span class="t1">${esc(CAT[j.s].name)}</span><span class="t2">${isTaken(j) ? 'Đã có người nhận' : j.urgent ? 'Cần ngay' : esc(j.when)} · ${j.online ? 'online' : km(j.dist)}</span></span><span class="price">${k(j.price)}</span></button>`; };
     const svc = sid => { const x = svcSummary(sid); return `<button class="tile" data-a="pickService" data-v="${sid}" style="padding-right:18px">${svcIco(sid, 44)}<span class="col"><span class="t1">${esc(CAT[sid].name)}</span><span class="t2">${esc(x.sub)}</span></span></button>`; };
     const rows = [[job('j1'), svc('khieng'), svc('dondep'), job('j5'), svc('chuyennha')], [svc('dichtl'), job('j2'), svc('cuuho'), svc('lamnail'), svc('chupanh')], [svc('daykem'), job('j3'), svc('thucung'), job('j4'), svc('dienthoai'), job('j6')], [svc('muaho'), svc('diennuoc'), svc('giatui'), svc('trongbe'), svc('nauan')]];
     return `<div class="body" style="padding-top:calc(var(--st) + 20px)"><div class="pad"><div class="row t-sm s" style="gap:8px"><span class="dot"></span>${hhmm()} · ${AREA}</div><h1 class="h-xl mt8">${when}, nhờ tí gì?</h1></div>
@@ -546,7 +553,7 @@
     const nguoi = ctx.mode === 'nguoi';
     const items = nguoi
       ? ['dondep', 'khieng', 'muaho', 'thucung', 'nauan', 'chupanh', 'diennuoc', 'giaoho'].map(sid => { const x = svcSummary(sid); return `<button class="tile" data-a="pickService" data-v="${sid}" style="width:100%;border-radius:20px;padding-right:10px">${svcIco(sid, 40)}<span class="col grow" style="min-width:0"><span class="t1 ell">${esc(CAT[sid].name)}</span><span class="t2 ell">${x.n ? x.n + ' người · ' + k(x.min) : 'chưa có người'}</span></span></button>`; })
-      : D.jobs.filter(j => !isBlocked(j.by)).map(j => `<button class="tile" data-go="/job/${j.id}" style="width:100%;border-radius:20px;padding-right:10px">${svcIco(j.s, 40)}<span class="col grow" style="min-width:0"><span class="t1 ell">${esc(CAT[j.s].name)}</span><span class="t2 ell">${k(j.price)} · ${j.online ? 'online' : km(j.dist)}</span></span></button>`);
+      : D.jobs.filter(j => !isBlocked(j.by) && !isTaken(j)).map(j => `<button class="tile" data-go="/job/${j.id}" style="width:100%;border-radius:20px;padding-right:10px">${svcIco(j.s, 40)}<span class="col grow" style="min-width:0"><span class="t1 ell">${esc(CAT[j.s].name)}</span><span class="t2 ell">${k(j.price)} · ${j.online ? 'online' : km(j.dist)}</span></span></button>`);
     return `${top('', { right: `<button class="ib" data-a="openSheetBtn" data-v="hist" aria-label="Lịch sử">${ic('history')}</button>` })}
       <div class="body pad" style="padding-top:20px"><p class="t-sm s" style="margin:0 0 10px">${nguoi ? 'Mọi người hay nhờ' : 'Việc quanh bạn'}</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${items.join('')}</div></div>
       <div class="pad" style="padding-bottom:calc(var(--sb) + 14px)"><div style="margin-bottom:10px;padding:10px 14px;border-radius:14px;background:var(--ink);color:#fff;font-size:12px;line-height:1.45">${nguoi ? 'Đang tìm <b>người làm</b>. Bấm nút bên trái để chuyển sang tìm việc.' : 'Đang tìm <b>việc để nhận</b>. Bấm nút bên trái để chuyển sang tìm người.'}</div>${searchComposer()}</div>`;
@@ -567,9 +574,9 @@
         return `<div class="pc" data-go="/p/${id}?s=${sid}">${av(id, 64, { ring: ready, badge: p.premium ? starIc(10, '#C8F43C') : '' })}<span class="col grow gap4"><span class="row" style="gap:6px;font-size:16px;font-weight:700">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="row t-sm" style="gap:6px;color:var(--ink)">${starIc(13)} <b>${star(p.star)}</b> · ${km(p.dist)}</span><span class="row t-xs s" style="gap:6px;color:${ready ? '#4E7000' : 'var(--mut)'}"><span class="dot ${ready ? '' : 'hollow'}"></span>${ready ? 'Sẵn sàng' : 'Online 20 phút trước'}</span></span>
           <span class="col" style="align-items:flex-end;gap:8px"><span class="price" style="background:#FFD86B"><small>từ</small>${k(Math.min(...sv.prices.map(x => x[0])))}</span><button class="btn sm ${ready ? 'lime' : 'out'} auto" data-a="request" data-v="${id}|${sid}">Nhờ tí</button></span></div>`;
       }).join('') + '</div>'
-        : po ? '' : `<div class="empty card mt16">${svcIco(sid, 56)}<b style="font-size:18px">Chưa có ai nhận ${esc(c.name.toLowerCase())} quanh bạn</b><span class="t-sm">Đăng việc để người ở gần thấy và bấm Để tôi. Thường có người trong 10 phút.</span><button class="btn pri sm auto mt8" data-go="/post?s=${sid}">Đăng việc ${esc(c.name.toLowerCase())}</button></div>`);
+        : po ? '' : `<div class="empty card mt16">${svcIco(sid, 56)}<b style="font-size:18px">Chưa có ai nhận ${esc(c.name.toLowerCase())} quanh bạn</b><span class="t-sm">Đăng việc để người ở gần thấy. Ai nhận trước thì làm.</span><button class="btn pri sm auto mt8" data-go="/post?s=${sid}">Đăng việc ${esc(c.name.toLowerCase())}</button></div>`);
     } else {
-      const js = D.jobs.filter(j => j.s === sid && !isBlocked(j.by));
+      const js = D.jobs.filter(j => j.s === sid && !isBlocked(j.by) && !isTaken(j));
       list = js.length ? `<p style="font-size:16px;line-height:1.5;margin:10px 0 14px">Có ${js.length} việc ${esc(c.name.toLowerCase())} quanh bạn:</p><div class="col gap12">` + js.map(jobCard).join('') + '</div>'
         : `<div class="empty card mt16">${svcIco(sid, 56)}<b style="font-size:18px">Chưa có việc ${esc(c.name.toLowerCase())} quanh bạn</b><span class="t-sm">Bật Nhận việc và thêm dịch vụ này để được báo khi có người cần.</span><button class="btn pri sm auto mt8" data-go="/services">Thêm vào dịch vụ của bạn</button></div>`;
     }
@@ -581,9 +588,10 @@
       ${nguoi && providers(sid).length ? `<p class="t-sm s mt20" style="margin-bottom:8px">Bạn cần lúc nào?</p><div class="qr">${whens.map(w => `<button style="${w === wsel ? 'background:var(--ink);color:#fff;border-color:var(--ink)' : ''}" data-a="setWhen" data-v="${w}">${w}</button>`).join('')}</div>` : ''}</div>
       <div class="pad" style="padding-bottom:calc(var(--sb) + 14px);padding-top:8px">${searchComposer()}</div>`;
   };
+  const isTaken = j => S.taken.includes(j.id); // việc mẫu đã có người khác nhận mất
   function jobCard(j) {
     const ap = S.convos.find(c => c.jobId === j.id);
-    return `<div class="pc" data-go="/job/${j.id}">${svcIco(j.s, 52)}<span class="col grow gap4" style="min-width:0"><span class="b" style="font-size:16px;line-height:1.3">${esc(j.title)}</span><span class="row t-xs" style="gap:6px">${j.urgent ? `<span class="s" style="color:var(--ink)">⚡ Cần ngay</span> · ` : esc(j.when) + ' · '}${j.online ? 'online' : km(j.dist)}</span><span class="t-xs">${esc(person(j.by).name)} · ★ ${star(person(j.by).star)}</span></span><span class="col" style="align-items:flex-end;gap:8px"><span class="price">${k(j.price)}</span><button class="btn sm ${ap ? 'out' : 'lime'} auto" ${ap ? `data-go="/chat/${ap.id}"` : `data-a="apply" data-v="${j.id}"`}>${ap ? 'Đã gửi' : 'Để tôi'}</button></span></div>`;
+    return `<div class="pc" data-go="/job/${j.id}">${svcIco(j.s, 52)}<span class="col grow gap4" style="min-width:0"><span class="b" style="font-size:16px;line-height:1.3">${esc(j.title)}</span><span class="row t-xs" style="gap:6px">${j.urgent ? `<span class="s" style="color:var(--ink)">⚡ Cần ngay</span> · ` : esc(j.when) + ' · '}${j.online ? 'online' : km(j.dist)}</span><span class="t-xs">${esc(person(j.by).name)} · ★ ${star(person(j.by).star)}</span></span><span class="col" style="align-items:flex-end;gap:8px"><span class="price">${k(j.price)}</span><button class="btn sm ${ap ? 'out' : 'lime'} auto" ${ap ? `data-go="/chat/${ap.id}"` : `data-go="/job/${j.id}"`}>${ap ? 'Đã nhận' : 'Xem việc'}</button></span></div>`;
   }
 
   /* Hỏi lại khi chưa hiểu */
@@ -626,25 +634,34 @@
     return `${top('', { fb: '/home', right: `<button class="ib" data-a="shareJ" data-v="${j.id}" aria-label="Chia sẻ">${ic('share')}</button>` })}
       <div class="body pad" style="padding-top:16px;padding-bottom:16px"><div class="row" style="gap:14px;align-items:flex-start">${svcIco(j.s, 64, true)}<div class="col gap4"><h1 class="h-lg">${esc(j.title)}</h1><span class="row t-sm" style="gap:6px;color:var(--ink)">${j.urgent ? ic('bolt', 16, { fill: '#FFB938', stroke: '#FFB938' }) + '<b>Cần ngay</b> · ' : ''}đăng ${esc(j.posted)}</span></div></div>
       <div class="card mt16" style="padding:16px"><span style="font-size:28px;font-weight:700">${vnd(j.price)}</span><span class="t-sm"> / ${esc(j.unit)}</span></div>
-      <div class="card mt12" style="padding:0 16px">${row('clock', 'Khi nào', esc(j.when)).replace('border-top:1px solid var(--line)', '')}${row('pin', 'Ở đâu', esc(j.place) + (j.online ? '' : ', ' + km(j.dist) + ' cách bạn'), j.online ? '' : 'Địa chỉ đầy đủ hiện khi bạn được chọn')}${row('note', 'Mô tả', esc(j.desc))}</div>
+      <div class="card mt12" style="padding:0 16px">${row('clock', 'Khi nào', esc(j.when)).replace('border-top:1px solid var(--line)', '')}${row('pin', 'Ở đâu', esc(j.place) + (j.online ? '' : ', ' + km(j.dist) + ' cách bạn'), j.online ? '' : 'Địa chỉ đầy đủ hiện khi bạn nhận việc')}${row('note', 'Mô tả', esc(j.desc))}</div>
       <button class="card mt12 row" data-go="/p/${j.by}" style="padding:12px 16px;width:100%;text-align:left">${av(j.by, 44)}<span class="col grow"><span class="row" style="gap:6px;font-weight:700">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="t-xs">★ ${star(p.star)} · đã nhờ ${p.connects} việc</span></span>${ic('chevR')}</button>
-      <div class="row mt12" style="gap:8px;flex-wrap:wrap"><span class="pill">${ic('check', 14)} Chỉ nhận người đã xác minh · bạn đủ điều kiện</span><span class="pill">${j.applicants + (ap ? 1 : 0)} người đã bấm Để tôi</span></div></div>
-      <div class="foot">${ap ? `<button class="btn pri lg" data-go="/chat/${ap.id}">Xem trò chuyện</button>` : `<button class="btn lime lg" data-a="apply" data-v="${j.id}" style="justify-content:space-between;padding:0 22px">Để tôi ${ic('arrow')}</button>`}<p class="t-xs center" style="margin:0">Người nhờ chọn trong ${isNowWhen(j.urgent ? '' : j.when) ? '15 phút' : '12 giờ'}. Không được chọn thì bạn được báo.</p></div>`;
+      </div>
+      <div class="foot">${ap ? `<button class="btn pri lg" data-go="/chat/${ap.id}">Xem trò chuyện</button>` : isTaken(j) ? `<b class="center" style="font-size:16px">Đã có người nhận việc này</b><button class="btn pri lg" data-a="moreJobs">Xem việc khác</button>` : `<button class="btn lime lg" data-a="apply" data-v="${j.id}" style="justify-content:space-between;padding:0 22px">Để tôi · ${k(j.price)} ${ic('arrow')}</button><p class="t-xs center" style="margin:0">Ai bấm trước thì được. Bấm là nhận việc luôn, giá như trên.</p>`}</div>`;
   };
 
-  /* Việc mình đăng – chờ người bấm Để tôi */
+  /* Việc mình đăng – ai nhận trước thì được */
   SCR.myjob = (r) => {
     const j = S.myJobs.find(x => x.id === r.id); if (!j) return SCR.activity(r);
     if (j.st === 'open') armJob(j);
-    const list = j.applicants.length ? j.applicants.map(pid => { const p = person(pid); const sv = p.services && p.services.find(x => x.s === j.s); return `<div class="pc">${av(pid, 52, { ring: true })}<span class="col grow gap4" style="min-width:0"><span class="row" style="gap:6px;font-weight:700;font-size:16px">${esc(p.name)}${p.verified ? vbadge() : ''}</span><span class="t-sm" style="color:var(--ink)">★ ${star(p.star)} · ${km(p.dist)}</span><span class="t-xs">${sv ? 'Giá của họ: ' + vnd(sv.prices[0][0]) + ' / ' + sv.prices[0][1] : 'Đồng ý giá bạn đưa'}</span></span><span class="col gap8"><button class="btn sm lime auto" data-a="choose" data-v="${j.id}|${pid}" ${j.st !== 'open' ? 'disabled' : ''}>Chọn</button><button class="btn sm out auto" data-go="/p/${pid}?s=${j.s}">Hồ sơ</button></span></div>`; }).join('')
-      : `<div class="empty"><span class="dot amber" style="width:14px;height:14px"></span>${j.st === 'expired' ? '<b style="font-size:16px">Hết giờ mà chưa ai bấm Để tôi</b><span class="t-sm">Bạn đăng lại việc này, hoặc nhờ trực tiếp một người đang rảnh.</span>' : '<b style="font-size:16px">Đang báo cho người làm quanh bạn…</b><span class="t-sm">Ai bấm Để tôi sẽ hiện ở đây. Thường có người trong vài phút.</span>'}</div>`;
-    return `${top('Việc bạn đăng', { fb: '/activity' })}<div class="body pad" style="padding-top:14px;padding-bottom:20px">
-      <div class="card" style="padding:14px 16px"><div class="row" style="gap:12px">${svcIco(j.s, 48, true)}<span class="col grow"><b style="font-size:16px">${esc(j.title)}</b><span class="t-xs">${esc(j.when)} · ${esc(j.place)}</span></span><span class="price">${k(j.price)}</span></div></div>
-      <div class="row mt20" style="justify-content:space-between"><b style="font-size:18px">${j.st === 'cancelled' ? 'Việc đã hủy' : j.st === 'expired' ? 'Hết giờ, chưa ai nhận' : j.st === 'chosen' ? 'Bạn đã chọn người' : 'Người bấm Để tôi'}</b>${j.st === 'open' ? `<span class="t-xs" data-cd="${j.deadline}"></span>` : ''}</div>
-      <div class="col gap12 mt12">${list}</div>
-      ${j.st === 'chosen' ? `<button class="btn pri mt16" data-go="/chat/${j.convoId}">Mở trò chuyện</button>` : ''}</div>
-      ${j.st === 'open' ? `<div class="foot"><button class="btn out" data-a="cancelJob" data-v="${j.id}">Hủy việc này</button></div>` : j.st === 'expired' ? `<div class="foot"><button class="btn pri lg" data-a="repost" data-v="${j.id}">Đăng lại việc này</button></div>` : ''}`;
+    const c = j.convoId ? convo(j.convoId) : null; const p = c && person(c.pid);
+    const n = providers(j.s).filter(x => x.p.status === 'ready' && (!j.vo || x.p.verified)).length;
+    const job = `<div class="card" style="padding:14px 16px"><div class="row" style="gap:12px">${svcIco(j.s, 48, true)}<span class="col grow"><b style="font-size:16px">${esc(j.title)}</b><span class="t-xs">${esc(j.when)} · ${esc(j.place)}</span></span><span class="price">${k(j.price)}</span></div></div>`;
+    let body, foot = '';
+    if (j.st === 'open') {
+      body = `<div class="col" style="align-items:center;text-align:center;gap:10px;padding:44px 0 20px"><span class="find">${svcIco(j.s, 72, true)}</span><b style="font-size:20px;margin-top:22px">Đang tìm người nhận…</b><span class="t-sm" style="max-width:280px">${n ? `Đã báo cho ${n} người đang rảnh quanh bạn. Ai nhận trước thì làm.` : 'Chưa có ai rảnh lúc này. Có người rảnh là họ thấy việc của bạn ngay.'}</span><span class="pill">${ic('clock', 14)}<span data-cd="${j.deadline}"></span></span></div>`;
+      foot = `<div class="foot"><button class="btn out" data-a="cancelJob" data-v="${j.id}">Hủy việc này</button></div>`;
+    } else if (c && c.st !== 'cancelled' && (j.st === 'taken' || j.st === 'chosen')) {
+      body = `<div class="card mt16" style="padding:20px 16px 16px;border:1.5px solid var(--lime)"><div class="col" style="align-items:center;text-align:center;gap:6px"><button data-go="/p/${c.pid}?s=${j.s}" style="border:none;background:none;padding:0" aria-label="Xem hồ sơ">${av(c.pid, 72, { ring: true })}</button><b class="row" style="font-size:20px;gap:6px;margin-top:6px">${esc(p.name)}${p.verified ? vbadge(20) : ''}</b><span class="t-sm" style="color:var(--ink)">★ ${star(p.star)} · ${p.reviews} đánh giá · cách ${km(p.dist)}</span><b style="font-size:16px;margin-top:8px">Đã nhận việc của bạn</b><span class="t-sm">Địa chỉ đã được gửi cho ${esc(p.name)}.</span></div></div>`;
+      foot = `<div class="foot"><button class="btn pri lg" data-go="/chat/${c.id}">Mở trò chuyện</button>${canSwap(c) ? `<button class="link" style="align-self:center" data-a="swap" data-v="${c.id}">Đổi người khác</button><p class="t-xs center" style="margin:0">Đổi miễn phí trong 2 phút đầu.</p>` : ''}</div>`;
+    } else {
+      const ex = j.st === 'expired';
+      body = `<div class="empty"><b style="font-size:18px">${ex ? 'Hết giờ, chưa ai nhận' : 'Việc đã hủy'}</b>${ex ? '<span class="t-sm">Thử tăng giá một chút rồi đăng lại, hoặc nhờ trực tiếp một người.</span>' : ''}</div>`;
+      foot = `<div class="foot"><button class="btn pri lg" data-a="repost" data-v="${j.id}">Đăng lại việc này</button>${ex ? `<button class="btn out" data-go="/results/${j.s}">Nhờ trực tiếp một người</button>` : ''}</div>`;
+    }
+    return `${top('Việc bạn đăng', { fb: '/activity' })}<div class="body pad" style="padding-top:14px;padding-bottom:20px">${job}${body}</div>${foot}`;
   };
+  const canSwap = c => c.fromJob && c.role === 'A' && c.st === 'working' && Date.now() - (c.tookAt || 0) < SWAP_MS;
 
   /* Đăng việc nhanh */
   const POST_EX = { khieng: 'khiêng tủ xuống tầng 1', dondep: 'dọn căn hộ 2 phòng ngủ', muaho: 'mua 2 ly cà phê và bánh mì', giaoho: 'giao tài liệu trong quận', diennuoc: 'sửa vòi nước bị rỉ', trongbe: 'trông bé 5 tuổi buổi tối' };
@@ -663,7 +680,7 @@
     const chips = (arr, key, act) => arr.map(x => `<button class="chip${ui[key] === x ? ' on' : ''}" data-a="${act}" data-v="${x}">${x}</button>`).join('');
     return `<div style="height:calc(var(--st) + 40px);flex-shrink:0;background:rgba(18,18,18,.38)" data-back="/home"></div>
       <div class="scr" style="position:relative;flex:1;border-radius:28px 28px 0 0;margin-top:-28px;box-shadow:0 -10px 40px rgba(0,0,0,.12)"><div class="grab" style="width:40px;height:5px;border-radius:9px;background:#D4D2CA;margin:10px auto 0"></div>
-      <div class="row" style="padding:10px 20px 0"><div class="col grow"><h1 class="h-lg">Đăng việc</h1><span class="t-sm">Người ở gần sẽ thấy ngay và bấm Để tôi.</span></div><button class="ib" data-back="/home" aria-label="Đóng">${ic('x')}</button></div>
+      <div class="row" style="padding:10px 20px 0"><div class="col grow"><h1 class="h-lg">Đăng việc</h1><span class="t-sm">Người ở gần thấy ngay. Ai nhận trước thì làm.</span></div><button class="ib" data-back="/home" aria-label="Đóng">${ic('x')}</button></div>
       <div class="body pad" style="padding-top:16px;padding-bottom:12px">
       <span class="lbl">Loại việc</span><div class="row" style="flex-wrap:wrap;gap:8px">${top6.map(s => `<button class="chip${ui.ps === s ? ' on' : ''}" data-a="postSvc" data-v="${s}"><span class="emo">${CAT[s].icon}</span>${esc(CAT[s].name)}</button>`).join('')}<button class="chip" style="border:1.5px dashed var(--ink)" data-a="openCatalog" data-v="postSvc">Khác…</button></div>
       <label class="lbl mt20" for="pt">Việc cụ thể <span class="t-xs">(không bắt buộc)</span></label><div class="field"><input id="pt" data-m="pt" placeholder="${ui.ps ? 'Vd: ' + esc(POST_EX[ui.ps] || CAT[ui.ps].name.toLowerCase()) : 'Vd: khiêng tủ xuống tầng 1'}" value="${esc(ui.pt || '')}"></div>
@@ -683,7 +700,7 @@
   SCR.activity = () => {
     const now = Date.now();
     const items = S.convos.filter(c => !isBlocked(c.pid)).map(c => ({ c, s: status(c), t: c.t, A: c.role === 'A', dl: c.deadline || 0 }))
-      .concat(S.myJobs.filter(j => j.st === 'open' || j.st === 'expired').map(j => ({ j, A: true, t: j.t, dl: j.deadline || 0, s: j.st === 'expired' ? { grp: 'done', act: '' } : { grp: j.applicants.length ? 'need' : 'wait', act: j.applicants.length ? 'Chọn người' : '' } })))
+      .concat(S.myJobs.filter(j => j.st === 'open' || j.st === 'expired').map(j => ({ j, A: true, t: j.t, dl: j.deadline || 0, s: j.st === 'expired' ? { grp: 'done', act: '' } : { grp: 'wait', act: '' } })))
       .filter(x => ui.as === undefined || !norm(ui.as).trim() || norm([x.j ? x.j.title : x.c.title, CAT[x.j ? x.j.s : x.c.s].name, x.c ? person(x.c.pid).name : ''].join(' ') + ' ' + xlate(CAT[x.j ? x.j.s : x.c.s].name)).includes(norm(ui.as).trim()));
     const seeking = ui.as !== undefined;
     const need = items.filter(x => x.s.grp === 'need').sort((a, b) => ((a.dl > now ? a.dl : 9e15) - (b.dl > now ? b.dl : 9e15)) || b.t - a.t);
@@ -697,7 +714,7 @@
     const name = x => x.j ? 'Bạn đăng' : esc(person(x.c.pid).name);
     // trạng thái ngắn, 2–3 chữ
     const short = x => {
-      if (x.j) return x.j.st === 'expired' ? 'Hết giờ' : x.j.applicants.length ? x.j.applicants.length + ' người nhận' : 'Đang tìm người';
+      if (x.j) return x.j.st === 'expired' ? 'Hết giờ' : 'Đang tìm người';
       const c = x.c;
       if (c.st === 'billSent' && c.disputed) return 'Đang khiếu nại';
       if (c.st === 'billSent' && c.nr) return x.A ? 'Chưa thấy tiền' : (c.nrOver ? 'Chưa có tiền' : 'Chờ kiểm tra');
@@ -706,7 +723,7 @@
       return T[c.st] || '';
     };
     const btn = x => {
-      if (x.j) return 'Chọn người';
+      if (x.j) return '';
       const c = x.c;
       if (c.st === 'billSent' && (c.nr || c.disputed)) return x.s.grp === 'need' ? x.s.act : '';
       return x.A ? { declined: 'Tìm khác', proposed: 'Chốt đơn', reported: 'Trả tiền', paid: 'Đánh giá' }[c.st] : { incoming: 'Trả lời', accepted: 'Chốt đơn', billSent: 'Nhận tiền', paid: 'Đánh giá' }[c.st];
@@ -728,7 +745,7 @@
       };
       const step = x => { if (x.j) return 0; return ({ proposed: 1, working: 2, reported: 3, billSent: 3, paid: 4 })[x.c.st] || 0; };
       const say = x => {
-        if (x.j) return `<b>${x.j.applicants.length} người</b> muốn nhận việc bạn đăng`;
+        if (x.j) return 'Đã báo cho người quanh bạn, ai nhận trước thì làm';
         const c = x.c, n = `<b>${esc(person(c.pid).name)}</b>`, v = `<b>${vnd(total(c))}</b>`;
         const T = x.A ? { sent: `Đã nhờ ${n}, đang chờ trả lời`, declined: `${n} đang bận, nhờ người khác nhé`, accepted: `${n} đã nhận, đang soạn chốt đơn`, proposed: `${n} gửi chốt đơn ${v}, chờ bạn đồng ý`, working: `${n} đang làm cho bạn`, reported: `${n} làm xong rồi, chuyển ${v} nhé`, billSent: `Đã chuyển tiền, chờ ${n} xác nhận`, paid: `Xong việc, đánh giá ${n} nhé` }
           : { incoming: `${n} nhờ bạn, ${esc(c.when.toLowerCase())}, ${esc(c.place)}`, accepted: `${n} đã chọn bạn, gửi chốt đơn để bắt đầu`, proposed: `Chờ ${n} đồng ý chốt`, working: `Bạn đang làm cho ${n}`, reported: `Chờ ${n} chuyển ${v}`, billSent: `${n} báo đã chuyển ${v}, kiểm tra tài khoản nhé`, paid: `Xong việc, đánh giá ${n} nhé` };
@@ -793,7 +810,7 @@
         declined: { dot: 'grey', text: esc(n) + ' đã từ chối', btns: [['Tìm người khác', 'pri', 'findOther']] },
         accepted: { dot: 'amber', text: esc(n) + ' đã nhận · đang soạn chốt đơn' },
         proposed: { dot: 'amber', text: esc(n) + ' gửi chốt đơn · chờ bạn đồng ý', cd: c.deadline },
-        working: { text: 'Đã chốt · ' + esc(n) + ' đang làm', btns: [['Hủy đơn', 'out', 'askCancel']] },
+        working: { text: (c.fromJob ? esc(n) + ' đã nhận việc' : 'Đã chốt · ' + esc(n) + ' đang làm'), btns: canSwap(c) ? [['Hủy đơn', 'out', 'askCancel'], ['Đổi người khác', 'out', 'swap']] : [['Hủy đơn', 'out', 'askCancel']] },
         reported: { text: esc(n) + ' báo xong · chờ bạn thanh toán', btns: [['Có vấn đề', 'out', 'issue'], ['Xem thanh toán', 'pri', 'openPay']] },
         billSent: c.nr ? { dot: 'amber', text: esc(n) + ' báo chưa thấy tiền · kiểm tra lại giúp nhé', btns: [['Gửi lại bill', 'pri', 'resendBill']] } : { dot: 'amber', text: 'Đã gửi bill · chờ ' + esc(n) + ' xác nhận' },
         paid: c.reviewed ? { text: 'Hoàn thành · bạn đã đánh giá ' + '★'.repeat(c.reviewed) } : { text: 'Đã thanh toán · hoàn thành', btns: [['Đánh giá ' + esc(n), 'pri', 'review']] },
@@ -807,7 +824,7 @@
         notChosen: { dot: 'grey', text: 'Người nhờ đã chọn người khác' },
         accepted: { text: 'Bạn đã nhận · gửi thẻ Chốt đơn để bắt đầu', btns: [['Gửi thẻ Chốt đơn', 'pri', 'composeChot']] },
         proposed: { dot: 'amber', text: 'Đã gửi chốt đơn · chờ ' + esc(n) + ' đồng ý', cd: c.deadline },
-        working: { text: 'Bạn đang làm việc này', btns: [['Nhận tiền mặt', 'out', 'cash'], ['Báo xong', 'pri', 'report']] },
+        working: { text: 'Bạn đang làm việc này', btns: [['Nhận tiền mặt', 'out', 'cash'], ['Báo xong', 'pri', 'report'], ['Không làm được nữa', 'lnk', 'askCancel']] },
         reported: { dot: 'amber', text: 'Đã gửi thông tin thanh toán · chờ ' + esc(n) + ' chuyển tiền' },
         billSent: c.disputed ? { dot: 'amber', text: 'Đã gửi khiếu nại · Nhờ Tí sẽ liên hệ hai bên trong 24 giờ', btns: [['Đã nhận được tiền', 'lime', 'gotMoney']] }
           : c.nrOver ? { dot: 'amber', text: 'Quá 10 phút mà chưa thấy tiền', btns: [['Nhắn ' + esc(n), 'out', 'nudge'], ['Khiếu nại', 'pri', 'openDispute'], ['Đã nhận tiền', 'lnk', 'gotMoney']] }
@@ -1015,7 +1032,7 @@
     if (before && c.st !== 'proposed') {
       return `<div class="sbody"><h2 class="h-lg">${c.st === 'applied' ? 'Rút lại Để tôi?' : 'Hủy lời nhờ?'}</h2><p class="t-sm mt8">Chưa chốt đơn nên hủy lúc này không bị tính vào số lần hủy.</p></div><div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Giữ lại</button><button class="btn danger" data-a="doCancel" data-v="${c.id}">${c.st === 'applied' ? 'Rút lại' : 'Hủy lời nhờ'}</button></div></div>`;
     }
-    return `<div class="sbody"><h2 class="h-lg">Hủy đơn này?</h2><p class="t-sm mt8">${c.st === 'proposed' ? 'Bạn chưa đồng ý chốt.' : 'Đơn đã chốt nên cần chọn lý do.'} ${esc(n)} sẽ được báo ngay.</p>
+    return `<div class="sbody"><h2 class="h-lg">Hủy đơn này?</h2><p class="t-sm mt8">${c.st === 'proposed' ? 'Bạn chưa đồng ý chốt.' : (c.fromJob && c.role === 'B' ? 'Bạn đã nhận việc nên cần chọn lý do. Việc sẽ mở lại cho người khác.' : 'Đơn đã chốt nên cần chọn lý do.')} ${esc(n)} sẽ được báo ngay.</p>
       <div class="col gap8 mt16">${reasons.map(x => `<button class="radio${sel === x ? ' on' : ''}" data-a="setReason" data-v="${x}"><i></i>${x}</button>`).join('')}</div>
       ${S.cancels >= 2 && c.st !== 'proposed' ? `<div class="warn mt16">${ic('warn', 20)}<span>Bạn đã hủy ${S.cancels} đơn trong 30 ngày. Hủy thêm lần này sẽ <b>tạm khóa nhờ và nhận việc 24 giờ</b>.</span></div>` : ''}</div>
       <div class="foot"><div class="g2"><button class="btn out" data-a="closeSheet">Giữ đơn</button><button class="btn danger" data-a="doCancel" data-v="${c.id}" ${sel || c.st === 'proposed' ? '' : 'disabled'}>Hủy đơn</button></div></div>`;
@@ -1300,12 +1317,14 @@
   A.gotMoney = (id) => { const c = convo(id); c.nr = 0; c.st = 'paid'; sys(c, 'Bạn đã xác nhận nhận tiền · đơn hoàn thành'); save(); refresh(); };
   A.apply = (jid) => {
     if (!gate()) return;
-    const j = D.jobs.find(x => x.id === jid);
-    const my = S.me.services.find(x => x.s === j.s);
-    const c = { id: nid('c'), role: 'B', pid: j.by, jobId: j.id, s: j.s, title: j.title, desc: j.desc, units: my ? [[j.price, j.unit]].concat(my.prices.filter(p => p[1] !== j.unit)) : [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: j.place, addr: j.online ? 'Online' : 'Số 30, ' + j.place, st: 'applied', deadline: Date.now() + replyMs(j.urgent ? 'Ngay bây giờ' : j.when), t: Date.now(), msgs: [] };
-    sys(c, 'Bạn đã bấm Để tôi'); addMsg(c, 'me', 'Mình nhận việc này, tới được trong ~10 phút ạ.');
-    spend(); S.convos.unshift(c); save(); go('/chat/' + c.id);
+    const j = D.jobs.find(x => x.id === jid); if (isTaken(j)) return;
+    if (j.gone) { S.taken.push(j.id); save(); refresh(); toast('Chậm một chút rồi', 'Người khác vừa nhận việc này. Không tính vào lượt của bạn.', { emoji: '💨' }); return; }
+    const c = { id: nid('c'), role: 'B', pid: j.by, jobId: j.id, fromJob: true, s: j.s, title: j.title, desc: j.desc, units: [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: j.place, addr: j.online ? 'Online' : 'Số 30, ' + j.place, st: 'working', t: Date.now(), msgs: [] };
+    sys(c, 'Bạn nhận trước · việc này là của bạn'); if (!j.online) sys(c, 'Địa chỉ: ' + c.addr);
+    addMsg(c, 'me', isNowWhen(j.urgent ? '' : j.when) && !j.online ? 'Mình nhận việc này, tới trong ~10 phút ạ.' : 'Mình nhận việc này nhé.');
+    spend(); S.convos.unshift(c); save(); go('/chat/' + c.id); themSay(c, 'Ok bạn, mình chờ nhé.', 3000);
   };
+  A.moreJobs = () => { ctx.mode = 'viec'; save(); go('/search'); };
   A.setF = (f) => { ui.f = f; refresh(); };
   A.toggleDone = () => { ui.showDone = !ui.showDone; refresh(); };
   // đăng việc
@@ -1316,18 +1335,16 @@
   A.postJob = () => {
     const sid = ui.ps; if (!sid || !(ui.price >= 10000)) return;
     if (!gate()) return;
-    const j = { id: nid('m'), s: sid, title: (ui.pt || '').trim() || CAT[sid].name, desc: ui.pd || '', price: ui.price, unit: 'lần', when: ui.pw, place: AREA, st: 'open', applicants: [], t: Date.now(), deadline: Date.now() + replyMs(ui.pw) };
+    const j = { id: nid('m'), s: sid, title: (ui.pt || '').trim() || CAT[sid].name, desc: ui.pd || '', price: ui.price, unit: 'lần', when: ui.pw, place: AREA, vo: !!ui.pv, st: 'open', applicants: [], t: Date.now(), deadline: Date.now() + replyMs(ui.pw) };
     spend(); S.myJobs.unshift(j); save(); go('/myjob/' + j.id, 'replace');
-    toast('Đã đăng việc', 'Đang báo cho người quanh bạn…', { emoji: '📣' });
+    
   };
-  A.choose = (v) => {
-    const [jid, pid] = v.split('|'); const j = S.myJobs.find(x => x.id === jid); const p = person(pid);
-    const sv = p.services && p.services.find(x => x.s === j.s);
-    const c = { id: nid('c'), role: 'A', pid, s: j.s, title: j.title, desc: j.desc || j.title, units: sv ? clone(sv.prices) : [[j.price, j.unit]], ui: 0, qty: 1, when: j.when, place: AREA, addr: 'Nhà bạn · số 8 ngõ 120 ' + AREA, st: 'accepted', t: Date.now(), msgs: [] };
-    if (sv) { c.units.unshift([j.price, j.unit]); }
-    c.fromJob = true;
-    sys(c, 'Bạn đã chọn ' + p.name + ' cho việc bạn đăng'); addMsg(c, 'them', 'Cảm ơn bạn đã chọn mình! Mình gửi chốt đơn liền nhé.');
-    j.st = 'chosen'; j.convoId = c.id; S.convos.unshift(c); save(); go('/chat/' + c.id, 'replace');
+  A.swap = (id) => {
+    const c = convo(id), j = S.myJobs.find(x => x.id === c.myJob);
+    if (!canSwap(c) || !j) { toast('Đã quá 2 phút', 'Bạn vẫn hủy đơn được, cần chọn lý do.', { emoji: '⏰' }); refresh(); return; }
+    c.st = 'cancelled'; c.reason = 'Đổi người khác'; sys(c, 'Đơn đã hủy · đổi người khác');
+    j.st = 'open'; j.convoId = ''; j.skip = (j.skip || []).concat(c.pid); j.deadline = Date.now() + replyMs(j.when); save(); go('/myjob/' + j.id, cur.name === 'chat' ? 'replace' : undefined);
+    toast('Đang tìm người khác', person(c.pid).name + ' đã được báo.', { emoji: '🔎' });
   };
   A.cancelJob = (jid) => { const j = S.myJobs.find(x => x.id === jid); j.st = 'cancelled'; save(); toast('Đã hủy việc', j.title, { emoji: '🛑' }); back('/activity'); };
   // cá nhân
@@ -1397,6 +1414,7 @@
   if (!location.hash) location.replace('#' + (S.authed ? '/home' : '/welcome'));
   stack = [location.hash.slice(1)];
   render('fade');
+  S.myJobs.filter(j => j.st === 'open').forEach(armJob);
   setTimeout(consumeHandoff, 120);
   window.__nhoti = { S: () => S, go };
 })();

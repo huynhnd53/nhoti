@@ -244,3 +244,21 @@ window.NHOTI_EN_RULES.unshift(
   [/^(\d+) việc$/g, '$1 jobs']
 );
 Object.assign(window.NHOTI_EN, {"Bỏ":"Undo","Thêm phần giới thiệu để người ta dễ chọn bạn hơn.":"Add an intro so people can choose you more easily.","Trả tiền trực tiếp cho người làm, Nhờ Tí không giữ tiền.":"Pay the worker directly. Nhờ Tí never holds your money.","Bản demo bấm thử, dữ liệu mẫu.":"Clickable demo with sample data."});
+Object.assign(window.NHOTI_EN, {
+"Đang tìm người nhận…":"Finding someone…","Chưa có ai rảnh lúc này. Có người rảnh là họ thấy việc của bạn ngay.":"No one is free right now. As soon as someone is, they'll see your job.","Đã nhận việc của bạn":"Took your job","Đổi người khác":"Get someone else","Đổi miễn phí trong 2 phút đầu.":"Free to change within the first 2 minutes.","Thử tăng giá một chút rồi đăng lại, hoặc nhờ trực tiếp một người.":"Try a slightly higher price and repost, or ask someone directly.","Nhờ trực tiếp một người":"Ask someone directly","Đăng lại việc này":"Repost this job",
+"Đã quá 2 phút":"More than 2 minutes have passed","Bạn vẫn hủy đơn được, cần chọn lý do.":"You can still cancel, but you need to pick a reason.","Đang tìm người khác":"Finding someone else","Đơn đã hủy · đổi người khác":"Order cancelled · getting someone else",
+"Mình nhận rồi nhé, tới trong ~10 phút.":"I've got it, there in about 10 minutes.","Mình nhận rồi nhé, tới giờ mình qua.":"I've got it, I'll be there on time.","Mình nhận việc này, tới trong ~10 phút ạ.":"I'll take this job, there in about 10 minutes.","Mình nhận việc này nhé.":"I'll take this job.","Ok bạn, mình chờ nhé.":"Okay, I'll be waiting.",
+"Chậm một chút rồi":"Just missed it","Người khác vừa nhận việc này. Không tính vào lượt của bạn.":"Someone else just took this job. It doesn't use up one of your actions.","Bạn nhận trước · việc này là của bạn":"You were first · this job is yours","Đã nhận":"Taken","Xem việc":"View job","Đã có người nhận":"Already taken","Đã có người nhận việc này":"Someone already took this job","Xem việc khác":"See other jobs","Địa chỉ đầy đủ hiện khi bạn nhận việc":"Full address appears when you take the job","Ai bấm trước thì được. Bấm là nhận việc luôn, giá như trên.":"First to tap gets it. Tapping takes the job at the price above.",
+"Người ở gần thấy ngay. Ai nhận trước thì làm.":"People nearby see it right away. First to accept does it.","Đăng việc để người ở gần thấy. Ai nhận trước thì làm.":"Post it so people nearby can see it. First to accept does it.","Đã báo cho người quanh bạn, ai nhận trước thì làm":"People nearby have been told, first to accept does it","Không làm được nữa":"I can't do it anymore","Bạn đã nhận việc nên cần chọn lý do. Việc sẽ mở lại cho người khác.":"You took this job, so pick a reason. It will reopen for others.","Chưa ai nhận. Bạn đăng lại nhé.":"No one took it. Try reposting."
+});
+window.NHOTI_EN_RULES.unshift(
+  [/Đã báo cho (\d+) người đang rảnh quanh bạn\. Ai nhận trước thì làm\./g, 'Told $1 people who are free near you. First to accept does it.'],
+  [/^Địa chỉ đã được gửi cho (.+)\.$/g, 'Your address was sent to $1.'],
+  [/^(.+) nhận trước · /g, '$1 was first · '],
+  [/^(.+) đã nhận việc$/g, '$1 took the job'],
+  [/^\s*Để tôi · (\S+)\s*$/g, "I'll do it · $1 "]
+);
+window.NHOTI_EN_RULES.unshift(
+  [/^Bạn nhận trước · việc này là của bạn/g, 'You were first · this job is yours'],
+  [/^Địa chỉ: /g, 'Address: ']
+);
