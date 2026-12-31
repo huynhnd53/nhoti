@@ -35,6 +35,7 @@ Mở link bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**.
 - **Bạn đi làm**: Hoạt động → lời nhờ của Chị Mai → Nhận việc → gửi thẻ chốt đơn → người nhờ đồng ý → Báo xong (lần đầu sẽ hỏi tài khoản nhận tiền) → người nhờ gửi bill → Đã nhận tiền.
 - **Nhận việc người khác đăng**: Khám phá → thẻ có viền đen → Để tôi → nhận luôn, ai bấm trước thì được. Việc "Phụ bếp quán lẩu" cố ý để người khác nhận mất, để thử tình huống chậm tay.
 - **Đăng việc**: nút + → chọn loại việc, giá → Đăng → khoảng 5 giây có người nhận → làm luôn, không cần chốt đơn. Đổi người miễn phí trong 2 phút đầu.
+- **Mua hộ đồ ăn**: thẻ xanh đầu trang chủ → chọn món, mức tiền món tối đa → có người nhận → họ mua, gửi hóa đơn → tới nơi mới trả tiền món + tiền công. Vai người làm: thử việc "Mua 2 bún chả, 1 trà đá".
 - **Hủy**: trong trò chuyện, hủy trước khi chốt (không cần lý do) và sau khi chốt (chọn lý do, cảnh báo tạm khóa).
 - **Hết giờ**: nhờ **Hoàng Nam** (không bao giờ trả lời) → Cá nhân → **Tua nhanh 15 phút** → vào lại chat: đơn tự đóng, có 3 người khác để nhờ. Tua nhanh cũng làm hết giờ các lời nhờ, chốt đơn và việc đăng đang đếm ngược.
 - **Chưa thấy tiền (bạn đi làm)**: đơn Mua hộ của Anh Long → Chưa thấy tiền → Tua nhanh 15 phút → có Nhắn người nhờ / Khiếu nại / Đã nhận tiền.

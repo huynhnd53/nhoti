@@ -37,7 +37,7 @@ window.NHOTI_DATA = (function () {
       intro: 'Sinh viên năm cuối, nhận việc tay chân giờ rảnh. Nhanh, cẩn thận.',
       services: [
         { s: 'khieng', note: '2 người, có dây chằng', prices: [[180000, 'chuyến']] },
-        { s: 'muaho', note: 'Chợ, siêu thị gần nhà', prices: [[30000, 'đơn']] },
+        { s: 'muaho', note: 'Chợ, siêu thị gần nhà', prices: [[15000, 'đơn']] },
         { s: 'dondep', note: '', prices: [[70000, 'giờ']] }
       ] },
     b3: { name: 'Thu Hà', color: '#D6F0FF', verified: false, star: 4.8, reviews: 9, connects: 21, reply: '~20 phút', dist: 2.4, status: 'away', willDecline: true,
@@ -58,7 +58,7 @@ window.NHOTI_DATA = (function () {
       intro: 'Thợ điện nước, sửa điện thoại. Có mặt trong 30 phút.',
       services: [
         { s: 'khieng', note: 'Đồ vừa và nhỏ', prices: [[140000, 'chuyến']] },
-        { s: 'muaho', note: 'Siêu thị, nhà thuốc', prices: [[28000, 'đơn']] },
+        { s: 'muaho', note: 'Siêu thị, nhà thuốc', prices: [[15000, 'đơn']] },
         { s: 'giaoho', note: 'Trong quận', prices: [[28000, 'đơn']] },
         { s: 'diennuoc', note: 'Vòi nước, ống, ổ điện', prices: [[120000, 'lần']] },
         { s: 'dienthoai', note: 'Thay pin, màn hình', prices: [[150000, 'máy']] }
@@ -66,7 +66,7 @@ window.NHOTI_DATA = (function () {
     b6: { silent: true, name: 'Hoàng Nam', color: '#FFF1B8', verified: false, star: 4.5, reviews: 12, connects: 40, reply: '~5 phút', dist: 0.9, status: 'ready',
       intro: 'Chạy xe máy cả ngày, mua hộ giao hộ trong quận.',
       services: [
-        { s: 'muaho', note: 'Đồ ăn, thuốc, tạp hoá', prices: [[25000, 'đơn']] },
+        { s: 'muaho', note: 'Đồ ăn, thuốc, tạp hoá', prices: [[15000, 'đơn']] },
         { s: 'giaoho', note: '', prices: [[25000, 'đơn']] },
         { s: 'cuuho', note: 'Vá lốp, đẩy xe', prices: [[80000, 'lần']] }
       ] },
@@ -81,7 +81,7 @@ window.NHOTI_DATA = (function () {
       intro: 'Giáo viên mầm non, nhận trông bé và dạy kèm tiểu học.',
       services: [
         { s: 'dondep', note: 'Dọn nhà, lau kính', prices: [[75000, 'giờ']] },
-        { s: 'muaho', note: 'Chợ, quán ăn', prices: [[27000, 'đơn']] },
+        { s: 'muaho', note: 'Chợ, quán ăn', prices: [[15000, 'đơn']] },
         { s: 'trongbe', note: 'Bé 2–8 tuổi', prices: [[70000, 'giờ']] },
         { s: 'daykem', note: 'Toán, Tiếng Việt lớp 1–5', prices: [[120000, 'buổi']] },
         { s: 'thucung', note: 'Dắt chó, cho ăn', prices: [[50000, 'lần']] }
@@ -91,7 +91,7 @@ window.NHOTI_DATA = (function () {
       services: [
         { s: 'khieng', note: 'Khỏe, có dây chằng', prices: [[160000, 'chuyến']] },
         { s: 'dondep', note: '', prices: [[85000, 'giờ']] },
-        { s: 'muaho', note: 'Đồ nặng, nước, gạo', prices: [[30000, 'đơn']] },
+        { s: 'muaho', note: 'Đồ nặng, nước, gạo', prices: [[15000, 'đơn']] },
         { s: 'giaoho', note: '', prices: [[30000, 'đơn']] },
         { s: 'cuuho', note: 'Vá lốp, kích bình, hết xăng', prices: [[100000, 'lần']] },
         { s: 'phubep', note: 'Phụ quán buổi tối', prices: [[50000, 'giờ']] }
@@ -119,7 +119,8 @@ window.NHOTI_DATA = (function () {
     { id: 'j3', by: 'a6', s: 'trongbe', title: 'Trông bé 4 tuổi tối nay', desc: 'Từ 19:00 đến 22:00, bé ngoan, đã ăn tối.', price: 120000, unit: 'lần', when: 'Tối nay, 19:00', urgent: false, dist: 0.9, place: 'Mai Dịch, Cầu Giấy', posted: '20 phút trước', applicants: 0 },
     { id: 'j4', gone: true, by: 'a7', s: 'phubep', title: 'Phụ bếp quán lẩu', desc: 'Rửa bát, sơ chế. Bao ăn tối.', price: 250000, unit: 'ca', when: 'Tối nay, 18:00', urgent: false, dist: 2.0, place: 'Trần Thái Tông, Cầu Giấy', posted: '35 phút trước', applicants: 3 },
     { id: 'j5', by: 'a2', s: 'khieng', title: 'Khiêng 6 thùng hàng lên tầng 4', desc: 'Thùng nước ngọt, không có thang máy.', price: 120000, unit: 'chuyến', when: 'Ngay bây giờ', urgent: true, dist: 0.6, place: 'Nghĩa Tân, Cầu Giấy', posted: '2 phút trước', applicants: 0 },
-    { id: 'j6', by: 'a3', s: 'muaho', title: 'Mua hộ thuốc cảm và cháo', desc: 'Hiệu thuốc gần Bưu điện, mình gửi tiền khi nhận.', price: 30000, unit: 'đơn', when: 'Ngay bây giờ', urgent: true, dist: 0.4, place: 'Quan Hoa, Cầu Giấy', posted: '1 phút trước', applicants: 0 }
+    { id: 'j6', by: 'a3', s: 'muaho', title: 'Mua hộ thuốc cảm và cháo', desc: 'Hiệu thuốc gần Bưu điện.', buy: { items: [{ n: 'thuốc cảm', q: 1 }, { n: 'cháo thịt', q: 1 }], shop: '', km: 2, max: 100000, real: 0, got: false }, price: 15000, unit: 'đơn', when: 'Ngay bây giờ', urgent: true, dist: 0.4, place: 'Quan Hoa, Cầu Giấy', posted: '1 phút trước', applicants: 0 },
+    { id: 'j7', by: 'a2', s: 'muaho', title: 'Mua 2 bún chả, 1 trà đá', desc: 'Lấy nhiều rau giúp mình.', buy: { items: [{ n: 'bún chả', q: 2 }, { n: 'trà đá', q: 1 }], shop: '', km: 3, max: 100000, real: 0, got: false }, price: 20000, unit: 'đơn', when: 'Ngay bây giờ', urgent: true, dist: 1.2, place: 'Nghĩa Tân, Cầu Giấy', posted: '1 phút trước', applicants: 0 }
   ];
 
   const banks = ['Vietcombank', 'Techcombank', 'MB Bank', 'VPBank', 'ACB', 'BIDV', 'VietinBank', 'TPBank', 'Sacombank', 'MoMo (ví)'];

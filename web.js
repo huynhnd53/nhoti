@@ -31,9 +31,20 @@
     enMap = {};
     enExact = {};
     Object.keys(EN).forEach(k0 => { const k1 = k0.trim(); if (k1) { enExact[k1] = EN[k0]; if (enMap[k1.toLowerCase()] === undefined) enMap[k1.toLowerCase()] = EN[k0]; } });
-    const keys = Array.from(new Set(Object.keys(enMap).concat(Object.keys(enExact)))).sort((a, b) => b.length - a.length);
-    const q = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    enRe = new RegExp(keys.map(x => (/^\p{L}/u.test(x) ? '(?<!\\p{L})' : '') + q(x) + (/\p{L}$/u.test(x) ? '(?!\\p{L})' : '')).join('|'), 'giu');
+    // Gom khóa theo 2 chữ đầu, dài xếp trước. Nhanh hơn hẳn một biểu thức chính quy gộp ~2.000 câu (từng làm máy đứng vài giây).
+    enRe = new Map();
+    Array.from(new Set(Object.keys(enMap))).sort((a, b) => b.length - a.length).forEach(x => { const h = x.slice(0, 2); if (!enRe.has(h)) enRe.set(h, []); enRe.get(h).push(x); });
+  }
+  const isL = ch => !!ch && /\p{L}/u.test(ch);
+  function enReplace(t, fn) {
+    const low = t.toLowerCase(); if (low.length !== t.length) return t;
+    let out = '', i = 0;
+    while (i < t.length) {
+      const L = enRe.get(low.substr(i, 2)) || enRe.get(low[i]); let hit = '';
+      if (L) { const mid = i > 0 && isL(t[i - 1]); for (const x of L) if (low.startsWith(x, i) && !(mid && isL(x[0])) && !(isL(x[x.length - 1]) && isL(t[i + x.length]))) { hit = x; break; } }
+      if (hit) { out += fn(t.substr(i, hit.length)); i += hit.length; } else out += t[i++];
+    }
+    return out;
   }
   function enCase(m, v) {
     const c0 = m.charAt(0), v0 = v.charAt(0);
@@ -46,7 +57,7 @@
   function xlate(t) {
     let r = enCache.get(t); if (r !== undefined) return r;
     r = t;
-    if (isEN() && /\p{L}/u.test(t)) { (window.NHOTI_EN_RULES || []).forEach(([re, to]) => { r = r.replace(re, to); }); if (!enRe) enInit(); r = r.replace(enRe, m => { if (enExact[m] !== undefined) return enExact[m]; const v = enMap[m.toLowerCase()]; return v === undefined ? m : enCase(m, v); }); (window.NHOTI_EN_POST || []).forEach(([re, to]) => { r = r.replace(re, to); }); }
+    if (isEN() && /\p{L}/u.test(t)) { (window.NHOTI_EN_RULES || []).forEach(([re, to]) => { r = r.replace(re, to); }); if (!enRe) enInit(); r = enReplace(r, m => { if (enExact[m] !== undefined) return enExact[m]; const v = enMap[m.toLowerCase()]; return v === undefined ? m : enCase(m, v); }); (window.NHOTI_EN_POST || []).forEach(([re, to]) => { r = r.replace(re, to); }); }
     if (isUS()) r = r.replace(/(\d+(?:[.,]\d+)?) km\b/g, (m, d) => (parseFloat(d.replace(',', '.')) * 0.621).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' mi').replace(/(\d{1,3}(?:[.,]\d{3})+)\s?đ/g, (m, d) => usd(+d.replace(/[.,]/g, ''))).replace(/(\d+)k\b/g, (m, d) => usd(+d * 1000));
     if (enCache.size > 6000) enCache.clear();
     enCache.set(t, r); return r;

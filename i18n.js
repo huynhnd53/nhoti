@@ -262,3 +262,40 @@ window.NHOTI_EN_RULES.unshift(
   [/^Bạn nhận trước · việc này là của bạn/g, 'You were first · this job is yours'],
   [/^Địa chỉ: /g, 'Address: ']
 );
+Object.assign(window.NHOTI_EN, {
+"Mua hộ đồ ăn, đồ dùng":"Food and shopping runs","Quán nào cũng được. Nhận đồ rồi mới trả tiền.":"Any shop works. Pay only when you get it.","Cơm":"Rice meal","Bún, phở":"Noodles","Bánh mì":"Banh mi","Trà sữa":"Bubble tea","Cà phê":"Coffee","Đi chợ":"Groceries","Thuốc":"Medicine","cơm suất":"rice meal","bún, phở":"noodle soup","bánh mì":"banh mi","trà sữa":"bubble tea","cà phê":"coffee","rau, thịt":"vegetables and meat","thuốc":"medicine","thuốc cảm":"cold medicine","cháo thịt":"meat porridge","trà đá":"iced tea","cơm gà":"chicken rice","bún chả":"bun cha",
+"Mua gì":"What to buy","Thêm món khác":"Add another item","Vd: 2 bún chả nhiều rau":"e.g. 2 bun cha, extra greens","Thêm":"Add","Bớt":"Less","Mua ở đâu":"Where to buy","Quán nào gần cũng được":"Any nearby place","Quán cụ thể":"A specific place","Tên quán, gần chỗ nào":"Shop name and where it is","Quán cách chỗ bạn khoảng":"How far is the shop from you","Tiền món tối đa":"Most to spend on items","Quá mức này người làm phải hỏi bạn trước. Bạn trả theo giá thật.":"Above this, the worker must ask you first. You pay the actual price.","Giao tới":"Deliver to","Tiền món":"Items","Tiền công":"Service fee","Nhiều nhất":"At most","Ghi món cần mua":"Add what to buy","Nhờ mua ngay":"Request now","Nhận đồ rồi mới trả tiền.":"Pay only when you get it.","Báo cho mọi người đang rảnh, ai nhận trước thì mua.":"Tell everyone who's free, first to accept goes.",
+"Bạn được":"You earn","Lúc giao, người nhờ trả lại đủ tiền món và tiền công.":"On delivery, the requester pays back the items plus your fee.","Lấy nhiều rau giúp mình.":"Extra greens, please.","Hiệu thuốc gần Bưu điện.":"Pharmacy near the post office.","Mua 2 bún chả, 1 trà đá":"Buy 2 bun cha, 1 iced tea","6 cơm gà":"6 chicken rice","Quán đầu ngõ":"Shop at the end of the lane",
+"Mình nhận rồi nhé, đang chạy đi mua đây.":"I've got it, heading out to buy now.","Mình nhận nhé, đi mua luôn đây ạ.":"I'll take it, going to buy now.","Ok bạn, mình đi mua luôn nhé.":"Okay, I'll go buy it now.","Mình mua xong rồi, đang mang qua nhé.":"Got everything, bringing it over now.","Mình tới nơi rồi, bạn ra nhận đồ nhé.":"I'm here, please come get it.","Đã mua xong":"Bought","Đã mua xong · đang mang tới. Đơn không hủy được nữa.":"Bought, on the way. This order can't be cancelled now.","Trả tiền":"Pay","Người nhờ không nhận đồ":"Requester didn't take the items","Đã giao, gửi QR":"Delivered, send QR",
+"Tới nơi gọi mình nhé":"Call me when you're here","Cho mình thêm đũa, tương ớt":"Extra chopsticks and chili sauce please","Quán hết món này, đổi món khác nhé?":"They're out of this, want something else?","Mình đang mang tới":"On my way with it","Đã mua hết bao nhiêu?":"How much did it cost?","Vd: 85.000":"e.g. 85,000","Đã thêm ảnh, bấm để đổi":"Photo added, tap to change","Chụp hóa đơn hoặc món":"Photo of the receipt or items","Không bắt buộc, có ảnh thì đỡ hỏi lại":"Optional, but it saves questions later","Nhập tiền món":"Enter the item cost","Ok bạn, mua luôn giúp mình.":"Okay, go ahead and buy it.","Chờ thêm":"Wait longer","Báo không nhận":"Report no-show","Bạn đã báo người nhờ không nhận đồ":"You reported that the requester didn't take the items","Tạm khóa nhờ tới khi trả lại tiền món cho bạn.":"They can't make requests until they pay you back.","Ảnh hóa đơn":"Receipt photo"
+});
+window.NHOTI_EN_RULES.unshift(
+  [/Người làm ứng tiền trước nên mỗi đơn tối đa (\S+?)\.$/g, 'Workers pay upfront, so each order is capped at $1.'],
+  [/^Đã báo cho (\d+) người đang rảnh quanh bạn\. Ai nhận trước thì mua\.$/g, 'Told $1 people who are free near you. First to accept goes.'],
+  [/^\s*Bạn ứng tiền món trước, $/g, 'You pay for the items first, '],
+  [/^\. Lúc giao, người nhờ trả lại đủ tiền món và tiền công\.$/g, '. On delivery, the requester pays back the items plus your fee.'],
+  [/^tối đa (\S+)$/g, 'up to $1'],
+  [/^Món tối đa (\S+) · công (\S+)$/g, 'Items up to $1 · fee $2'],
+  [/^Món (\S+) · công (\S+)$/g, 'Items $1 · fee $2'],
+  [/^Tiền công, (.+)$/g, 'Service fee, $1'],
+  [/^Tiền món (\S+) \+ công (\S+)$/g, 'Items $1 + fee $2'],
+  [/^Tiền món (\S+)$/g, 'Items $1'], [/^Công (\S+)$/g, 'Fee $1'], [/^Tổng (\S+)$/g, 'Total $1'],
+  [/^\s*Để tôi · được (\S+)\s*$/g, "I'll do it · earn $1 "],
+  [/^Đi mua, đừng quá (\S+)$/g, 'Go buy, no more than $1'],
+  [/^Mang tới giao, thu (\S+)$/g, 'Deliver it, collect $1'],
+  [/^(.+) đang đi mua$/g, '$1 is out buying'],
+  [/^(.+) đã tới · nhận đồ rồi trả (\S+)$/g, '$1 is here · take the items, then pay $2'],
+  [/^(.+) đã tới · nhận đồ rồi trả tiền/g, '$1 arrived · take the items, then pay'],
+  [/^(.+) đã nhận · địa chỉ đã được gửi/g, '$1 accepted · address sent'],
+  [/ nhận trước · tiền công /g, ' was first · fee '],
+  [/^Nhập đúng số trên hóa đơn\. (.+) trả lại bạn số này cộng (\S+) tiền công\.$/g, 'Enter the exact receipt total. $1 pays you back this plus the $2 fee.'],
+  [/^Cao hơn mức tối đa (\S+?)\. Hỏi (.+) trước khi mua nhé\.$/g, 'Above the $1 limit. Ask $2 before buying.'],
+  [/^Hỏi (.+)$/g, 'Ask $1'], [/^Xong · thu (\S+)$/g, 'Done · collect $1'],
+  [/^Món này hết (\S+), cao hơn mức bạn đặt\. Mình mua luôn nhé\?$/g, 'This comes to $1, above your limit. Should I still buy it?'],
+  [/^(.+) đồng ý tiền món tới (\S+)/g, '$1 agreed to items up to $2'],
+  [/^Nhờ (.+) mua hộ$/g, 'Ask $1 to buy'], [/^Nhờ (.+) mua$/g, 'Ask $1'],
+  [/^(.+) không nhận đồ\?$/g, "$1 didn't take the items?"],
+  [/^Gọi hoặc nhắn thêm một lần trước đã\. Nếu báo, (.+) bị ghi vào hồ sơ và tạm khóa nhờ người khác tới khi trả lại tiền món cho bạn\.$/g, "Call or message once more first. If you report it, it goes on $1's record and they can't make requests until they pay you back."],
+  [/^Đã ghi vào hồ sơ (.+)$/g, "Added to $1's record"]
+);
+window.NHOTI_EN_RULES.unshift([/^\s*Nhờ mua ngay\s*$/g, 'Request now']);
