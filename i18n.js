@@ -299,3 +299,7 @@ window.NHOTI_EN_RULES.unshift(
   [/^Đã ghi vào hồ sơ (.+)$/g, "Added to $1's record"]
 );
 window.NHOTI_EN_RULES.unshift([/^\s*Nhờ mua ngay\s*$/g, 'Request now']);
+Object.assign(window.NHOTI_EN, {"Danh sách món":"Item list","Bạn mua giúp mình mấy món này nhé.":"Could you buy these for me?"});
+window.NHOTI_EN_RULES.unshift(
+  [/^Mua hộ · 1 món/g, 'Errand · 1 item'], [/^Mua hộ · (\d+) món/g, 'Errand · $1 items'], [/^và (\d+) món nữa$/g, 'and $1 more']
+);
